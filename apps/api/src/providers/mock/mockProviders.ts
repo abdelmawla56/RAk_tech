@@ -1,4 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
 import type {
   AuthContext,
   AuthProvider,
@@ -580,9 +583,44 @@ export class MockVideoProvider implements VideoProvider {
     rangeHeader?: string;
     maxChunkBytes?: number;
   }): Promise<VideoRangeResult> {
+    const maxChunk = Math.min(params.maxChunkBytes ?? MAX_RANGE_BYTES, MAX_RANGE_BYTES);
+
+    // Optional real local sample MP4 file if provided via env or apps/api/assets/sample-match.mp4
+    const localVideoPath =
+      process.env.MOCK_SAMPLE_VIDEO_PATH ||
+      path.resolve(process.cwd(), 'apps/api/assets/sample-match.mp4');
+
+    if (fs.existsSync(localVideoPath)) {
+      const stat = fs.statSync(localVideoPath);
+      const totalSize = stat.size;
+      let start = 0;
+      let requestedEnd = totalSize - 1;
+
+      if (params.rangeHeader) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(params.rangeHeader.trim());
+        if (match) {
+          start = Number.parseInt(match[1] ?? '0', 10);
+          if (match[2]) requestedEnd = Number.parseInt(match[2], 10);
+        }
+      }
+
+      start = Math.max(0, Math.min(start, totalSize - 1));
+      const end = Math.min(requestedEnd, start + maxChunk - 1, totalSize - 1);
+      const nodeStream = fs.createReadStream(localVideoPath, { start, end });
+      const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+
+      return {
+        stream: webStream,
+        contentType: 'video/mp4',
+        contentLength: end - start + 1,
+        rangeStart: start,
+        rangeEnd: end,
+        totalSize,
+      };
+    }
+
     // Deterministic 10 MB synthetic byte buffer for Range streaming & cap tests in mock mode
     const totalSize = 10 * 1024 * 1024;
-    const maxChunk = Math.min(params.maxChunkBytes ?? MAX_RANGE_BYTES, MAX_RANGE_BYTES);
 
     let start = 0;
     let requestedEnd = totalSize - 1;

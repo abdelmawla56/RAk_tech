@@ -97,6 +97,11 @@ export const apiClient = {
       playerStats: PlayerMatchStats[];
       video: MatchVideo | null;
     }>(`/api/matches/${encodeURIComponent(matchId)}/center`, { token }),
+  getMatchVideoUrl: (token: string, matchId: string) =>
+    apiFetch<{ url: string; expiresAt: number }>(
+      `/api/matches/${encodeURIComponent(matchId)}/video-url`,
+      { token },
+    ),
   listClubs: (token: string) => apiFetch<{ clubs: Club[] }>('/api/clubs', { token }),
   createClub: (token: string, input: CreateClubInput) =>
     apiFetch<{ club: Club }>('/api/admin/clubs', { method: 'POST', token, body: input }),
