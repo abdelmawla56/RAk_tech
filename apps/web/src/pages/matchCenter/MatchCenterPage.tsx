@@ -12,14 +12,30 @@ import { OverviewTab } from './OverviewTab';
 import { AveragePositionsTab } from './AveragePositionsTab';
 import { PassingTab } from './PassingTab';
 import { ShootingTab } from './ShootingTab';
+import { SetPiecesTab } from './SetPiecesTab';
+import { DefenceTab } from './DefenceTab';
+import { DribblesFoulsTab } from './DribblesFoulsTab';
+import { PhysicalTab } from './PhysicalTab';
 
-type MatchCenterTab = 'overview' | 'positions' | 'passing' | 'shooting';
+type MatchCenterTab =
+  | 'overview'
+  | 'positions'
+  | 'passing'
+  | 'setPieces'
+  | 'shooting'
+  | 'defence'
+  | 'dribblesFouls'
+  | 'physical';
 
 const TABS: ReadonlyArray<{ key: MatchCenterTab; label: string }> = [
   { key: 'overview', label: 'Overview' },
   { key: 'positions', label: 'Average Positions' },
   { key: 'passing', label: 'Passing' },
+  { key: 'setPieces', label: 'Set Pieces' },
   { key: 'shooting', label: 'Shooting' },
+  { key: 'defence', label: 'Defence' },
+  { key: 'dribblesFouls', label: 'Dribbles & Fouls' },
+  { key: 'physical', label: 'Physical (18 Zones)' },
 ];
 
 export function MatchCenterPage() {
@@ -168,11 +184,39 @@ export function MatchCenterPage() {
                 onSelectEvent={handleOpenEventVideo}
               />
             )}
+            {activeTab === 'setPieces' && (
+              <SetPiecesTab
+                events={center.events}
+                players={center.players}
+                onSelectEvent={handleOpenEventVideo}
+              />
+            )}
             {activeTab === 'shooting' && (
               <ShootingTab
                 events={center.events}
                 players={center.players}
                 onSelectEvent={handleOpenEventVideo}
+              />
+            )}
+            {activeTab === 'defence' && (
+              <DefenceTab
+                events={center.events}
+                players={center.players}
+                onSelectEvent={handleOpenEventVideo}
+              />
+            )}
+            {activeTab === 'dribblesFouls' && (
+              <DribblesFoulsTab
+                events={center.events}
+                players={center.players}
+                onSelectEvent={handleOpenEventVideo}
+              />
+            )}
+            {activeTab === 'physical' && (
+              <PhysicalTab
+                events={center.events}
+                players={center.players}
+                playerStats={center.playerStats}
               />
             )}
           </motion.div>

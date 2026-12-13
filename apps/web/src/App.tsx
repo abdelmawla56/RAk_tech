@@ -17,6 +17,8 @@ import { AdminUploadPage } from './pages/admin/AdminUploadPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminChangeRequestsPage } from './pages/admin/AdminChangeRequestsPage';
 import { MatchCenterPage } from './pages/matchCenter/MatchCenterPage';
+import { PlayersPage } from './pages/players/PlayersPage';
+import { PlayerProfilePage } from './pages/players/PlayerProfilePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -108,7 +110,15 @@ export function App() {
                     path="/players"
                     element={
                       <RoleGuard allowedRoles={['TECH_STAFF']}>
-                        <WorkspaceSectionPage titleKey="nav.players" sectionKind="club" />
+                        <PlayersPage />
+                      </RoleGuard>
+                    }
+                  />
+                  <Route
+                    path="/players/:playerId"
+                    element={
+                      <RoleGuard allowedRoles={['TECH_STAFF']}>
+                        <PlayerProfilePage />
                       </RoleGuard>
                     }
                   />

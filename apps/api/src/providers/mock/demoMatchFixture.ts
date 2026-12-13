@@ -1,4 +1,4 @@
-import type { MatchEvent, Player } from '@raktech/shared';
+import type { MatchEvent, Player, PlayerMatchStats } from '@raktech/shared';
 
 interface LineupTemplate {
   id: string;
@@ -157,5 +157,111 @@ export function buildClubADemoEvents(matchId: string, clubId: string): MatchEven
     });
   }
 
+  // Set pieces, defence (duels, tackles, interceptions, pressing, recoveries, losses, clearances), dribbles & fouls
+  const extraEvents: Array<{
+    playerIdx: number;
+    half: 1 | 2;
+    minute: number;
+    second: number;
+    type: string;
+    result: string | null;
+    startX: number;
+    startY: number;
+    endX?: number;
+    endY?: number;
+    isSetPiece?: boolean;
+    setPieceType?: string;
+  }> = [
+    { playerIdx: 4, half: 1, minute: 9, second: 12, type: 'corner', result: 'complete', startX: 99, startY: 2, endX: 92, endY: 48, isSetPiece: true, setPieceType: 'corner' },
+    { playerIdx: 6, half: 1, minute: 31, second: 44, type: 'free_kick', result: 'complete', startX: 74, startY: 36, endX: 90, endY: 52, isSetPiece: true, setPieceType: 'free_kick' },
+    { playerIdx: 1, half: 2, minute: 54, second: 18, type: 'throw_in', result: 'complete', startX: 68, startY: 98, endX: 74, endY: 82, isSetPiece: true, setPieceType: 'throw_in' },
+    { playerIdx: 8, half: 2, minute: 63, second: 50, type: 'corner', result: 'complete', startX: 99, startY: 98, endX: 91, endY: 50, isSetPiece: true, setPieceType: 'corner' },
+
+    // Defence
+    { playerIdx: 5, half: 1, minute: 7, second: 20, type: 'interception', result: 'success', startX: 46, startY: 52 },
+    { playerIdx: 2, half: 1, minute: 15, second: 33, type: 'clearance', result: 'success', startX: 16, startY: 58 },
+    { playerIdx: 3, half: 1, minute: 21, second: 10, type: 'duel', result: 'won', startX: 28, startY: 36 },
+    { playerIdx: 6, half: 1, minute: 27, second: 40, type: 'recovery', result: 'success', startX: 68, startY: 34 },
+    { playerIdx: 7, half: 1, minute: 34, second: 12, type: 'tackle', result: 'won', startX: 52, startY: 64 },
+    { playerIdx: 10, half: 1, minute: 41, second: 5, type: 'pressure', result: 'success', startX: 79, startY: 46 },
+    { playerIdx: 9, half: 2, minute: 49, second: 15, type: 'loss', result: 'lost', startX: 70, startY: 76 },
+    { playerIdx: 5, half: 2, minute: 56, second: 28, type: 'duel', result: 'won', startX: 48, startY: 49 },
+    { playerIdx: 6, half: 2, minute: 61, second: 9, type: 'recovery', result: 'success', startX: 71, startY: 42 },
+    { playerIdx: 1, half: 2, minute: 69, second: 42, type: 'tackle', result: 'won', startX: 35, startY: 82 },
+    { playerIdx: 2, half: 2, minute: 76, second: 18, type: 'duel', result: 'lost', startX: 26, startY: 60 },
+    { playerIdx: 3, half: 2, minute: 84, second: 50, type: 'clearance', result: 'success', startX: 14, startY: 44 },
+
+    // Dribbles & Fouls
+    { playerIdx: 8, half: 1, minute: 14, second: 8, type: 'dribble', result: 'complete', startX: 66, startY: 20, endX: 76, endY: 24 },
+    { playerIdx: 6, half: 1, minute: 29, second: 51, type: 'dribble', result: 'complete', startX: 58, startY: 40, endX: 67, endY: 44 },
+    { playerIdx: 9, half: 1, minute: 36, second: 19, type: 'dribble', result: 'incomplete', startX: 72, startY: 78, endX: 75, endY: 76 },
+    { playerIdx: 6, half: 2, minute: 52, second: 30, type: 'foul_won', result: null, startX: 70, startY: 46 },
+    { playerIdx: 5, half: 2, minute: 67, second: 4, type: 'foul_committed', result: 'yellow_card', startX: 44, startY: 54 },
+    { playerIdx: 8, half: 2, minute: 74, second: 22, type: 'dribble', result: 'complete', startX: 70, startY: 18, endX: 82, endY: 26 },
+    { playerIdx: 10, half: 2, minute: 81, second: 11, type: 'foul_won', result: null, startX: 80, startY: 50 },
+  ];
+
+  for (const ex of extraEvents) {
+    const p = CLUB_A_LINEUP[ex.playerIdx]!;
+    events.push({
+      id: `61111111-1111-4111-8111-${String(seq++).padStart(12, '0')}`,
+      matchId,
+      clubId,
+      playerId: p.id,
+      half: ex.half,
+      minute: ex.minute,
+      second: ex.second,
+      type: ex.type,
+      result: ex.result,
+      startX: ex.startX,
+      startY: ex.startY,
+      endX: ex.endX ?? null,
+      endY: ex.endY ?? null,
+      goalY: null,
+      goalZ: null,
+      xg: null,
+      xgot: null,
+      flags: ex.isSetPiece ? { isSetPiece: true } : {},
+      raw: ex.setPieceType ? { setPieceType: ex.setPieceType } : {},
+    });
+  }
+
   return events;
+}
+
+export function buildClubADemoPlayerStats(matchId: string, clubId: string): PlayerMatchStats[] {
+  const distances = [5.1, 10.6, 9.8, 9.6, 10.9, 11.7, 11.4, 11.1, 10.4, 10.2, 9.9];
+  const passesAtt = [28, 48, 62, 58, 52, 71, 64, 56, 38, 35, 24];
+  const passesComp = [25, 42, 57, 53, 45, 65, 57, 49, 31, 29, 19];
+  const prog = [2, 5, 6, 5, 7, 8, 9, 6, 5, 4, 2];
+  const keyP = [0, 1, 0, 0, 2, 1, 3, 1, 3, 2, 1];
+  const shots = [0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 3];
+  const sot = [0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 3];
+  const goals = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1];
+  const xgs = [0, 0, 0, 0, 0, 0, 0.32, 0.06, 0.14, 0.19, 0.98];
+  const xgots = [0, 0, 0, 0, 0, 0, 0.68, 0, 0, 0.29, 1.6];
+  const duelsW = [1, 6, 7, 6, 5, 8, 7, 6, 5, 4, 5];
+  const duelsT = [1, 9, 9, 8, 8, 11, 10, 9, 9, 8, 10];
+  const rec = [3, 6, 7, 6, 6, 10, 8, 7, 4, 4, 3];
+
+  return CLUB_A_LINEUP.map((p, i) => ({
+    id: `71111111-1111-4111-8111-${String(i + 1).padStart(12, '0')}`,
+    matchId,
+    clubId,
+    playerId: p.id,
+    minutesPlayed: 90,
+    passesAttempted: passesAtt[i]!,
+    passesCompleted: passesComp[i]!,
+    progressivePasses: prog[i]!,
+    keyPasses: keyP[i]!,
+    shots: shots[i]!,
+    shotsOnTarget: sot[i]!,
+    goals: goals[i]!,
+    xg: xgs[i]!,
+    xgot: xgots[i]!,
+    duelsWon: duelsW[i]!,
+    duelsTotal: duelsT[i]!,
+    recoveries: rec[i]!,
+    estimatedDistanceKm: distances[i]!,
+  }));
 }

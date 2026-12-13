@@ -9,7 +9,11 @@ import type {
   UserProfile,
   ValidationReport,
 } from '@raktech/shared';
-import { buildClubADemoEvents, buildClubADemoPlayers } from './demoMatchFixture.js';
+import {
+  buildClubADemoEvents,
+  buildClubADemoPlayers,
+  buildClubADemoPlayerStats,
+} from './demoMatchFixture.js';
 
 export const DEMO_CLUB_A_ID = '11111111-1111-4111-8111-111111111111';
 export const DEMO_CLUB_B_ID = '22222222-2222-4222-8222-222222222222';
@@ -289,26 +293,7 @@ export function createInitialMockState() {
   ];
 
   const playerMatchStats: PlayerMatchStats[] = [
-    {
-      id: '71111111-1111-4111-8111-111111111111',
-      matchId: DEMO_MATCH_A_PUBLISHED_ID,
-      clubId: DEMO_CLUB_A_ID,
-      playerId: '41111111-1111-4111-8111-111111111111',
-      minutesPlayed: 90,
-      passesAttempted: 64,
-      passesCompleted: 57,
-      progressivePasses: 9,
-      keyPasses: 3,
-      shots: 2,
-      shotsOnTarget: 1,
-      goals: 0,
-      xg: 0.18,
-      xgot: 0.24,
-      duelsWon: 7,
-      duelsTotal: 11,
-      recoveries: 8,
-      estimatedDistanceKm: 11.2,
-    },
+    ...buildClubADemoPlayerStats(DEMO_MATCH_A_PUBLISHED_ID, DEMO_CLUB_A_ID),
     {
       id: '72222222-2222-4222-8222-111111111111',
       matchId: DEMO_MATCH_B_PUBLISHED_ID,

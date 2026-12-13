@@ -402,6 +402,61 @@ export function createApiHandler(providers: ProviderBundle) {
         return jsonResponse({ club });
       }
 
+      // Players squad + aggregated published match data (strictly scoped to actor's club)
+      if (req.method === 'GET' && pathname === '/api/players') {
+        const clubId = url.searchParams.get('clubId') ?? actor.user.clubId;
+        if (!clubId) return jsonResponse({ error: 'CLUB_ID_REQUIRED' }, 400);
+        if (actor.user.role !== 'ADMIN' && actor.user.clubId !== clubId) {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const [players, matches] = await Promise.all([
+          providers.repo.listPlayers(actor, clubId),
+          providers.repo.listMatches(actor, clubId),
+        ]);
+        const [eventsNested, statsNested] = await Promise.all([
+          Promise.all(matches.map((m) => providers.repo.listMatchEvents(actor, m.id))),
+          Promise.all(matches.map((m) => providers.repo.listPlayerMatchStats(actor, m.id))),
+        ]);
+        return jsonResponse({
+          players,
+          events: eventsNested.flat(),
+          stats: statsNested.flat(),
+          matches,
+        });
+      }
+
+      // Single player profile (strictly scoped to actor's club)
+      const playerById = /^\/api\/players\/([^/]+)$/.exec(pathname);
+      if (req.method === 'GET' && playerById?.[1]) {
+        const clubId = actor.user.clubId;
+        if (!clubId && actor.user.role !== 'ADMIN') {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const targetClubId = url.searchParams.get('clubId') ?? clubId;
+        if (!targetClubId) return jsonResponse({ error: 'CLUB_ID_REQUIRED' }, 400);
+        if (actor.user.role !== 'ADMIN' && actor.user.clubId !== targetClubId) {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const [players, matches] = await Promise.all([
+          providers.repo.listPlayers(actor, targetClubId),
+          providers.repo.listMatches(actor, targetClubId),
+        ]);
+        const player = players.find((p) => p.id === playerById[1]);
+        if (!player) return jsonResponse({ error: 'FORBIDDEN' }, 403);
+
+        const [eventsNested, statsNested] = await Promise.all([
+          Promise.all(matches.map((m) => providers.repo.listMatchEvents(actor, m.id))),
+          Promise.all(matches.map((m) => providers.repo.listPlayerMatchStats(actor, m.id))),
+        ]);
+        return jsonResponse({
+          player,
+          players,
+          events: eventsNested.flat().filter((e) => e.playerId === player.id),
+          stats: statsNested.flat().filter((s) => s.playerId === player.id),
+          matches,
+        });
+      }
+
       // Matches list
       if (req.method === 'GET' && pathname === '/api/matches') {
         const requestedClubId = url.searchParams.get('clubId') ?? actor.user.clubId;
