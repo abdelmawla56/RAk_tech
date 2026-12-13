@@ -22,6 +22,8 @@ import { SetPiecesTab } from './SetPiecesTab';
 import { DefenceTab } from './DefenceTab';
 import { DribblesFoulsTab } from './DribblesFoulsTab';
 import { PhysicalTab } from './PhysicalTab';
+import { TacticalBoardTab } from './TacticalBoardTab';
+import { InsightsBanner } from './InsightsBanner';
 
 type MatchCenterTab =
   | 'overview'
@@ -31,7 +33,8 @@ type MatchCenterTab =
   | 'shooting'
   | 'defence'
   | 'dribblesFouls'
-  | 'physical';
+  | 'physical'
+  | 'tacticalBoard';
 
 const TABS: ReadonlyArray<{ key: MatchCenterTab; label: string }> = [
   { key: 'overview', label: 'Overview' },
@@ -42,6 +45,7 @@ const TABS: ReadonlyArray<{ key: MatchCenterTab; label: string }> = [
   { key: 'defence', label: 'Defence' },
   { key: 'dribblesFouls', label: 'Dribbles & Fouls' },
   { key: 'physical', label: 'Physical (18 Zones)' },
+  { key: 'tacticalBoard', label: 'Tactical Board' },
 ];
 
 export function MatchCenterPage() {
@@ -221,12 +225,15 @@ export function MatchCenterPage() {
             transition={{ duration: 0.18 }}
           >
             {activeTab === 'overview' && (
-              <OverviewTab
-                match={center.match}
-                events={center.events}
-                players={center.players}
-                onSelectEvent={handleOpenEventVideo}
-              />
+              <div className="space-y-6">
+                <InsightsBanner matchId={center.match.id} />
+                <OverviewTab
+                  match={center.match}
+                  events={center.events}
+                  players={center.players}
+                  onSelectEvent={handleOpenEventVideo}
+                />
+              </div>
             )}
             {activeTab === 'positions' && (
               <AveragePositionsTab events={center.events} players={center.players} />
@@ -273,6 +280,7 @@ export function MatchCenterPage() {
                 playerStats={center.playerStats}
               />
             )}
+            {activeTab === 'tacticalBoard' && <TacticalBoardTab matchId={center.match.id} />}
           </motion.div>
 
           <VideoPlayerDrawer

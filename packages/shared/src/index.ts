@@ -8,3 +8,4 @@ export * from './ingestion.js';
 export * from './matchCenter.js';
 export * from './reportsAndPlayers.js';
 export * from './seasonAndBoardroom.js';
+export * from './phase7.js';

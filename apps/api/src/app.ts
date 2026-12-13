@@ -6,6 +6,7 @@ import {
   LoginRequestSchema,
   MatchIngestInputSchema,
   parseAndValidateMatchUpload,
+  SaveAnnotationInputSchema,
   SetPasswordRequestSchema,
   SignedUploadRequestSchema,
   UpdateChangeRequestInputSchema,
@@ -366,6 +367,40 @@ export function createApiHandler(providers: ProviderBundle) {
           }
         }
 
+        // POST /api/admin/matches/:matchId/insights/generate
+        const genInsightsMatch = /^\/api\/admin\/matches\/([^/]+)\/insights\/generate$/.exec(
+          pathname,
+        );
+        if (req.method === 'POST' && genInsightsMatch?.[1]) {
+          try {
+            const insights = await providers.repo.generateAiInsights(actor, genInsightsMatch[1]);
+            return jsonResponse({ insights }, 201);
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'GENERATE_INSIGHTS_FAILED';
+            return jsonResponse({ error: code }, code === 'NOT_FOUND' ? 404 : 400);
+          }
+        }
+
+        // PATCH /api/admin/insights/:insightId/approve
+        const approveInsightMatch = /^\/api\/admin\/insights\/([^/]+)\/approve$/.exec(pathname);
+        if (req.method === 'PATCH' && approveInsightMatch?.[1]) {
+          const body = (await req.json()) as { approved?: unknown };
+          if (typeof body.approved !== 'boolean') {
+            return jsonResponse({ error: 'VALIDATION_ERROR' }, 400);
+          }
+          try {
+            const insight = await providers.repo.approveAiInsight(
+              actor,
+              approveInsightMatch[1],
+              body.approved,
+            );
+            return jsonResponse({ insight });
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'APPROVE_FAILED';
+            return jsonResponse({ error: code }, code === 'NOT_FOUND' ? 404 : 400);
+          }
+        }
+
         return jsonResponse({ error: 'NOT_FOUND' }, 404);
       }
 
@@ -507,6 +542,49 @@ export function createApiHandler(providers: ProviderBundle) {
           providers.repo.getMatchVideo(actor, match.id),
         ]);
         return jsonResponse({ match, players, events, playerStats, video });
+      }
+
+      // Match annotations (tactical drawing layer saved per user)
+      const annotationsMatch = /^\/api\/matches\/([^/]+)\/annotations$/.exec(pathname);
+      if (annotationsMatch?.[1]) {
+        const match = await providers.repo.getMatchById(actor, annotationsMatch[1]);
+        if (!match) return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        if (req.method === 'GET') {
+          const annotations = await providers.repo.listAnnotations(actor, match.id);
+          return jsonResponse({ annotations });
+        }
+        if (req.method === 'POST') {
+          if (actor.user.role !== 'TECH_STAFF') {
+            return jsonResponse({ error: 'FORBIDDEN' }, 403);
+          }
+          const body = (await req.json()) as Record<string, unknown>;
+          const parsed = SaveAnnotationInputSchema.safeParse({ ...body, matchId: match.id });
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          const annotation = await providers.repo.saveAnnotation(actor, parsed.data);
+          return jsonResponse({ annotation }, 201);
+        }
+      }
+
+      const deleteAnnotationMatch = /^\/api\/annotations\/([^/]+)$/.exec(pathname);
+      if (req.method === 'DELETE' && deleteAnnotationMatch?.[1]) {
+        try {
+          await providers.repo.deleteAnnotation(actor, deleteAnnotationMatch[1]);
+          return jsonResponse({ ok: true });
+        } catch (err) {
+          const code = err instanceof Error ? err.message : 'DELETE_FAILED';
+          return jsonResponse({ error: code }, code === 'FORBIDDEN' ? 403 : 404);
+        }
+      }
+
+      // Match AI insights (club users ONLY see admin-approved insights; ADMIN sees all)
+      const insightsMatch = /^\/api\/matches\/([^/]+)\/insights$/.exec(pathname);
+      if (req.method === 'GET' && insightsMatch?.[1]) {
+        const match = await providers.repo.getMatchById(actor, insightsMatch[1]);
+        if (!match) return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        const insights = await providers.repo.listAiInsights(actor, match.id);
+        return jsonResponse({ insights });
       }
 
       // Match signed video URL

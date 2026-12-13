@@ -1,8 +1,11 @@
 import type {
+  AiInsight,
+  Annotation,
   AuthSession,
   ChangeRequest,
   Club,
   CreateClubInput,
+  DrawingShape,
   InviteUserInput,
   Match,
   MatchEvent,
@@ -202,5 +205,38 @@ export const apiClient = {
     apiFetch<{ request: ChangeRequest }>(
       `/api/admin/change-requests/${encodeURIComponent(requestId)}`,
       { method: 'PATCH', token, body: input },
+    ),
+  listAnnotations: (token: string, matchId: string) =>
+    apiFetch<{ annotations: Annotation[] }>(
+      `/api/matches/${encodeURIComponent(matchId)}/annotations`,
+      { token },
+    ),
+  saveAnnotation: (
+    token: string,
+    matchId: string,
+    body: { title: string; shapes: DrawingShape[] },
+  ) =>
+    apiFetch<{ annotation: Annotation }>(
+      `/api/matches/${encodeURIComponent(matchId)}/annotations`,
+      { method: 'POST', token, body },
+    ),
+  deleteAnnotation: (token: string, annotationId: string) =>
+    apiFetch<{ ok: true }>(`/api/annotations/${encodeURIComponent(annotationId)}`, {
+      method: 'DELETE',
+      token,
+    }),
+  listAiInsights: (token: string, matchId: string) =>
+    apiFetch<{ insights: AiInsight[] }>(`/api/matches/${encodeURIComponent(matchId)}/insights`, {
+      token,
+    }),
+  generateAiInsights: (token: string, matchId: string) =>
+    apiFetch<{ insights: AiInsight[] }>(
+      `/api/admin/matches/${encodeURIComponent(matchId)}/insights/generate`,
+      { method: 'POST', token },
+    ),
+  approveAiInsight: (token: string, insightId: string, approved: boolean) =>
+    apiFetch<{ insight: AiInsight }>(
+      `/api/admin/insights/${encodeURIComponent(insightId)}/approve`,
+      { method: 'PATCH', token, body: { approved } },
     ),
 };

@@ -2,31 +2,35 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import type {
-  AuthContext,
-  AuthProvider,
-  AuthSession,
-  ChangeRequest,
-  Club,
-  ClubConfig,
-  CreateChangeRequestInput,
-  CreateClubInput,
-  DataRepository,
-  FileStore,
-  Match,
-  MatchEvent,
-  MatchIngestInput,
-  MatchVideo,
-  Player,
-  PlayerMatchStats,
-  Role,
-  SignedUploadUrl,
-  UpdateChangeRequestInput,
-  UpdateClubInput,
-  UserProfile,
-  ValidationReport,
-  VideoProvider,
-  VideoRangeResult,
+import {
+  generateStatGroundedInsights,
+  type AiInsight,
+  type Annotation,
+  type AuthContext,
+  type AuthProvider,
+  type AuthSession,
+  type ChangeRequest,
+  type Club,
+  type ClubConfig,
+  type CreateChangeRequestInput,
+  type CreateClubInput,
+  type DataRepository,
+  type FileStore,
+  type Match,
+  type MatchEvent,
+  type MatchIngestInput,
+  type MatchVideo,
+  type Player,
+  type PlayerMatchStats,
+  type Role,
+  type SaveAnnotationInput,
+  type SignedUploadUrl,
+  type UpdateChangeRequestInput,
+  type UpdateClubInput,
+  type UserProfile,
+  type ValidationReport,
+  type VideoProvider,
+  type VideoRangeResult,
 } from '@raktech/shared';
 import {
   createInitialMockState,
@@ -497,6 +501,104 @@ export class MockDataRepository implements DataRepository {
     if (input.adminNote !== undefined) req.adminNote = input.adminNote;
     req.updatedAt = new Date().toISOString();
     return req;
+  }
+
+  async listAnnotations(actor: AuthContext, matchId: string): Promise<Annotation[]> {
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) return [];
+    if (actor.user.role === 'ADMIN') {
+      return this.state.annotations.filter((a) => a.matchId === matchId);
+    }
+    return this.state.annotations.filter(
+      (a) => a.matchId === matchId && a.clubId === actor.user.clubId && a.userId === actor.user.id,
+    );
+  }
+
+  async saveAnnotation(actor: AuthContext, input: SaveAnnotationInput): Promise<Annotation> {
+    if (!actor.user.isActive || actor.user.role !== 'TECH_STAFF' || !actor.user.clubId) {
+      throw new Error('FORBIDDEN');
+    }
+    const match = await this.getMatchById(actor, input.matchId);
+    if (!match || match.clubId !== actor.user.clubId) {
+      throw new Error('FORBIDDEN');
+    }
+    const now = new Date().toISOString();
+    const annotation: Annotation = {
+      id: crypto.randomUUID(),
+      matchId: input.matchId,
+      clubId: actor.user.clubId,
+      userId: actor.user.id,
+      title: input.title,
+      payload: { shapes: input.shapes },
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.annotations.unshift(annotation);
+    return annotation;
+  }
+
+  async deleteAnnotation(actor: AuthContext, annotationId: string): Promise<void> {
+    const idx = this.state.annotations.findIndex((a) => a.id === annotationId);
+    if (idx === -1) throw new Error('NOT_FOUND');
+    const existing = this.state.annotations[idx]!;
+    if (actor.user.role !== 'ADMIN' && existing.userId !== actor.user.id) {
+      throw new Error('FORBIDDEN');
+    }
+    this.state.annotations.splice(idx, 1);
+  }
+
+  async listAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]> {
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) return [];
+    return this.state.aiInsights.filter((ins) => {
+      if (ins.matchId !== matchId) return false;
+      if (actor.user.role !== 'ADMIN' && !ins.approved) return false;
+      return true;
+    });
+  }
+
+  async generateAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) throw new Error('NOT_FOUND');
+    const [events, players] = await Promise.all([
+      this.listMatchEvents(actor, matchId),
+      this.listPlayers(actor, match.clubId),
+    ]);
+    const drafts = generateStatGroundedInsights({ match, events, players });
+    const now = new Date().toISOString();
+    const created: AiInsight[] = drafts.map((d) => ({
+      id: crypto.randomUUID(),
+      matchId,
+      clubId: match.clubId,
+      category: d.category,
+      contentEn: d.contentEn,
+      contentAr: d.contentAr,
+      approved: false,
+      approvedBy: null,
+      approvedAt: null,
+      createdAt: now,
+    }));
+    this.state.aiInsights.unshift(...created);
+    return created;
+  }
+
+  async approveAiInsight(
+    actor: AuthContext,
+    insightId: string,
+    approved: boolean,
+  ): Promise<AiInsight> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const insight = this.state.aiInsights.find((i) => i.id === insightId);
+    if (!insight) throw new Error('NOT_FOUND');
+    insight.approved = approved;
+    insight.approvedBy = approved ? actor.user.id : null;
+    insight.approvedAt = approved ? new Date().toISOString() : null;
+    return insight;
   }
 }
 

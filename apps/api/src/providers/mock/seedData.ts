@@ -1,4 +1,6 @@
 import type {
+  AiInsight,
+  Annotation,
   ChangeRequest,
   Club,
   Match,
@@ -413,6 +415,55 @@ export function createInitialMockState() {
     ],
   ]);
 
+  const annotations: Annotation[] = [
+    {
+      id: '91111111-1111-4111-8111-111111111111',
+      matchId: DEMO_MATCH_A_PUBLISHED_ID,
+      clubId: DEMO_CLUB_A_ID,
+      userId: DEMO_CLUB_A_TECH_ID,
+      title: 'Left Half-Space Overload (Demo)',
+      payload: {
+        shapes: [
+          { id: 'z1', kind: 'zone', x: 64, y: 18, width: 20, height: 18, color: '#14B8A6' },
+          { id: 'a1', kind: 'arrow', x1: 54, y1: 36, x2: 74, y2: 26, color: '#F59E0B' },
+          { id: 't1', kind: 'text', x: 66, y: 15, text: 'Overload Zone', color: '#FFFFFF' },
+        ],
+      },
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+  ];
+
+  const aiInsights: AiInsight[] = [
+    {
+      id: '92111111-1111-4111-8111-111111111111',
+      matchId: DEMO_MATCH_A_PUBLISHED_ID,
+      clubId: DEMO_CLUB_A_ID,
+      category: 'Shooting & xG',
+      contentEn:
+        'Against Al-Masry SC (Demo), the team generated 1.69 xG (2.57 xGOT) from 8 shots (5 on target), scoring 2 goals (+0.31 vs xG).',
+      contentAr:
+        'أمام Al-Masry SC (Demo)، صنع الفريق 1.69 xG و 2.57 xGOT من 8 تسديدات (5 على المرمى) وسجل 2 أهداف (+0.31 مقارنة بـ xG).',
+      approved: true,
+      approvedBy: DEMO_ADMIN_ID,
+      approvedAt: NOW,
+      createdAt: NOW,
+    },
+    {
+      id: '92111111-1111-4111-8111-222222222222',
+      matchId: DEMO_MATCH_A_PUBLISHED_ID,
+      clubId: DEMO_CLUB_A_ID,
+      category: 'Shape & Pressing (Pending Admin Approval)',
+      contentEn:
+        'Draft insight awaiting admin approval before becoming visible to club accounts.',
+      contentAr: 'ملخص تحليلي بانتظار اعتماد الإدارة قبل عرضه للنادي.',
+      approved: false,
+      approvedBy: null,
+      approvedAt: null,
+      createdAt: NOW,
+    },
+  ];
+
   const passwords = new Map<string, string>();
   for (const user of users) {
     passwords.set(user.email.toLowerCase(), DEMO_PASSWORD);
@@ -428,6 +479,8 @@ export function createInitialMockState() {
     playerMatchStats,
     changeRequests,
     validationReports,
+    annotations,
+    aiInsights,
     passwords,
     files: new Map<string, string>(),
   };

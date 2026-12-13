@@ -1,30 +1,34 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type {
-  AuthContext,
-  AuthProvider,
-  AuthSession,
-  ChangeRequest,
-  Club,
-  ClubConfig,
-  CreateChangeRequestInput,
-  CreateClubInput,
-  DataRepository,
-  FileStore,
-  Match,
-  MatchEvent,
-  MatchIngestInput,
-  MatchVideo,
-  Player,
-  PlayerMatchStats,
-  Role,
-  SignedUploadUrl,
-  UpdateChangeRequestInput,
-  UpdateClubInput,
-  UserProfile,
-  ValidationReport,
-  VideoProvider,
-  VideoRangeResult,
+import {
+  generateStatGroundedInsights,
+  type AiInsight,
+  type Annotation,
+  type AuthContext,
+  type AuthProvider,
+  type AuthSession,
+  type ChangeRequest,
+  type Club,
+  type ClubConfig,
+  type CreateChangeRequestInput,
+  type CreateClubInput,
+  type DataRepository,
+  type FileStore,
+  type Match,
+  type MatchEvent,
+  type MatchIngestInput,
+  type MatchVideo,
+  type Player,
+  type PlayerMatchStats,
+  type Role,
+  type SaveAnnotationInput,
+  type SignedUploadUrl,
+  type UpdateChangeRequestInput,
+  type UpdateClubInput,
+  type UserProfile,
+  type ValidationReport,
+  type VideoProvider,
+  type VideoRangeResult,
 } from '@raktech/shared';
 
 const MAX_RANGE_BYTES = 4 * 1024 * 1024; // ~4 MB Vercel Function cap
@@ -669,6 +673,166 @@ export class SupabaseDataRepository implements DataRepository {
       adminNote: data.admin_note ? String(data.admin_note) : null,
       createdAt: String(data.created_at),
       updatedAt: String(data.updated_at),
+    };
+  }
+
+  async listAnnotations(actor: AuthContext, matchId: string): Promise<Annotation[]> {
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) return [];
+    let query = this.adminClient
+      .from('annotations')
+      .select('*')
+      .eq('match_id', matchId)
+      .order('created_at', { ascending: false });
+    if (actor.user.role !== 'ADMIN') {
+      query = query.eq('user_id', actor.user.id);
+    }
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data.map((r) => ({
+      id: String(r.id),
+      matchId: String(r.match_id),
+      clubId: String(r.club_id),
+      userId: String(r.user_id),
+      title: String(r.title),
+      payload: (r.payload as Record<string, unknown>) ?? {},
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+  }
+
+  async saveAnnotation(actor: AuthContext, input: SaveAnnotationInput): Promise<Annotation> {
+    if (!actor.user.isActive || actor.user.role !== 'TECH_STAFF' || !actor.user.clubId) {
+      throw new Error('FORBIDDEN');
+    }
+    const match = await this.getMatchById(actor, input.matchId);
+    if (!match || match.clubId !== actor.user.clubId) throw new Error('FORBIDDEN');
+
+    const { data, error } = await this.adminClient
+      .from('annotations')
+      .insert({
+        match_id: input.matchId,
+        club_id: actor.user.clubId,
+        user_id: actor.user.id,
+        title: input.title,
+        payload: { shapes: input.shapes },
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'SAVE_ANNOTATION_FAILED');
+    return {
+      id: String(data.id),
+      matchId: String(data.match_id),
+      clubId: String(data.club_id),
+      userId: String(data.user_id),
+      title: String(data.title),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      createdAt: String(data.created_at),
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  async deleteAnnotation(actor: AuthContext, annotationId: string): Promise<void> {
+    let query = this.adminClient.from('annotations').delete().eq('id', annotationId);
+    if (actor.user.role !== 'ADMIN') {
+      query = query.eq('user_id', actor.user.id);
+    }
+    const { error } = await query;
+    if (error) throw new Error(error.message);
+  }
+
+  async listAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]> {
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) return [];
+    let query = this.adminClient
+      .from('ai_insights')
+      .select('*')
+      .eq('match_id', matchId)
+      .order('created_at', { ascending: false });
+    if (actor.user.role !== 'ADMIN') {
+      query = query.eq('approved', true);
+    }
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data.map((r) => ({
+      id: String(r.id),
+      matchId: String(r.match_id),
+      clubId: String(r.club_id),
+      category: String(r.category),
+      contentEn: String(r.content_en),
+      contentAr: String(r.content_ar),
+      approved: Boolean(r.approved),
+      approvedBy: r.approved_by ? String(r.approved_by) : null,
+      approvedAt: r.approved_at ? String(r.approved_at) : null,
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  async generateAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) throw new Error('NOT_FOUND');
+    const [events, players] = await Promise.all([
+      this.listMatchEvents(actor, matchId),
+      this.listPlayers(actor, match.clubId),
+    ]);
+    const drafts = generateStatGroundedInsights({ match, events, players });
+    const { data, error } = await this.adminClient
+      .from('ai_insights')
+      .insert(
+        drafts.map((d) => ({
+          match_id: matchId,
+          club_id: match.clubId,
+          category: d.category,
+          content_en: d.contentEn,
+          content_ar: d.contentAr,
+          approved: false,
+        })),
+      )
+      .select('*');
+    if (error || !data) throw new Error(error?.message ?? 'GENERATE_INSIGHTS_FAILED');
+    return data.map((r) => ({
+      id: String(r.id),
+      matchId: String(r.match_id),
+      clubId: String(r.club_id),
+      category: String(r.category),
+      contentEn: String(r.content_en),
+      contentAr: String(r.content_ar),
+      approved: Boolean(r.approved),
+      approvedBy: r.approved_by ? String(r.approved_by) : null,
+      approvedAt: r.approved_at ? String(r.approved_at) : null,
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  async approveAiInsight(
+    actor: AuthContext,
+    insightId: string,
+    approved: boolean,
+  ): Promise<AiInsight> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const { data, error } = await this.adminClient
+      .from('ai_insights')
+      .update({
+        approved,
+        approved_by: approved ? actor.user.id : null,
+        approved_at: approved ? new Date().toISOString() : null,
+      })
+      .eq('id', insightId)
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'APPROVE_INSIGHT_FAILED');
+    return {
+      id: String(data.id),
+      matchId: String(data.match_id),
+      clubId: String(data.club_id),
+      category: String(data.category),
+      contentEn: String(data.content_en),
+      contentAr: String(data.content_ar),
+      approved: Boolean(data.approved),
+      approvedBy: data.approved_by ? String(data.approved_by) : null,
+      approvedAt: data.approved_at ? String(data.approved_at) : null,
+      createdAt: String(data.created_at),
     };
   }
 }

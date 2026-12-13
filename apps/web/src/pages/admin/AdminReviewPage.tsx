@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { AlertTriangle, CheckCircle2, Send, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Send, Sparkles, XCircle } from 'lucide-react';
 import { formatStatNumber } from '@raktech/shared';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient, ApiError } from '../../lib/apiClient';
@@ -32,6 +32,27 @@ export function AdminReviewPage() {
     queryKey: ['admin-match-validation', selectedMatchId],
     queryFn: () => apiClient.getMatchValidationReport(accessToken!, selectedMatchId!),
     enabled: Boolean(accessToken && selectedMatchId),
+  });
+
+  const insightsQuery = useQuery({
+    queryKey: ['admin-match-insights', selectedMatchId],
+    queryFn: () => apiClient.listAiInsights(accessToken!, selectedMatchId!),
+    enabled: Boolean(accessToken && selectedMatchId),
+  });
+
+  const generateInsightsMutation = useMutation({
+    mutationFn: (matchId: string) => apiClient.generateAiInsights(accessToken!, matchId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin-match-insights', selectedMatchId] });
+    },
+  });
+
+  const approveInsightMutation = useMutation({
+    mutationFn: ({ id, approved }: { id: string; approved: boolean }) =>
+      apiClient.approveAiInsight(accessToken!, id, approved),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin-match-insights', selectedMatchId] });
+    },
   });
 
   const publishMutation = useMutation({
@@ -247,6 +268,67 @@ export function AdminReviewPage() {
                   <span>All pre-publish validation checks passed. Ready to publish.</span>
                 </div>
               )}
+
+              {/* AI Insights Generation & Admin Approval */}
+              <div className="space-y-3 border-t border-border pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text)]">
+                    <Sparkles className="h-4 w-4 text-accent" />
+                    <span>AI Insights (Admin Approval Required)</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={generateInsightsMutation.isPending}
+                    onClick={() => generateInsightsMutation.mutate(selectedMatch.id)}
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:bg-surface-muted"
+                  >
+                    Generate from Calculated Stats
+                  </button>
+                </div>
+
+                {(insightsQuery.data?.insights ?? []).length === 0 ? (
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    No AI insights generated yet for this match.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {(insightsQuery.data?.insights ?? []).map((ins) => (
+                      <div
+                        key={ins.id}
+                        className="rounded-lg border border-border bg-surface-muted/40 p-3.5 text-xs space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[var(--color-text)]">
+                            {ins.category}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={approveInsightMutation.isPending}
+                            onClick={() =>
+                              approveInsightMutation.mutate({
+                                id: ins.id,
+                                approved: !ins.approved,
+                              })
+                            }
+                            className={[
+                              'rounded-md px-2.5 py-1 text-[11px] font-semibold',
+                              ins.approved
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                : 'bg-accent text-accent-foreground hover:bg-accent-hover',
+                            ].join(' ')}
+                          >
+                            {ins.approved ? 'Approved (Visible to Club)' : 'Approve for Club'}
+                          </button>
+                        </div>
+                        <p className="text-[var(--color-text-muted)]">{ins.contentEn}</p>
+                        <p dir="rtl" className="text-[var(--color-text-muted)]">
+                          {ins.contentAr}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

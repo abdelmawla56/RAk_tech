@@ -1,4 +1,6 @@
 import type {
+  AiInsight,
+  Annotation,
   AuthSession,
   ChangeRequest,
   Club,
@@ -19,6 +21,7 @@ import type {
   UpdateClubInput,
   ValidationReport,
 } from './adminSchemas.js';
+import type { SaveAnnotationInput } from './phase7.js';
 
 export interface AuthContext {
   user: UserProfile;
@@ -73,6 +76,12 @@ export interface DataRepository {
     requestId: string,
     input: UpdateChangeRequestInput,
   ): Promise<ChangeRequest>;
+  listAnnotations(actor: AuthContext, matchId: string): Promise<Annotation[]>;
+  saveAnnotation(actor: AuthContext, input: SaveAnnotationInput): Promise<Annotation>;
+  deleteAnnotation(actor: AuthContext, annotationId: string): Promise<void>;
+  listAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]>;
+  generateAiInsights(actor: AuthContext, matchId: string): Promise<AiInsight[]>;
+  approveAiInsight(actor: AuthContext, insightId: string, approved: boolean): Promise<AiInsight>;
 }
 
 export interface SignedUploadUrl {
