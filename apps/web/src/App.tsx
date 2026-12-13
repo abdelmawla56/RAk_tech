@@ -10,7 +10,6 @@ import { AccessDeniedState, LoadingState } from './components/States';
 import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
-import { WorkspaceSectionPage } from './pages/WorkspaceSectionPage';
 import { AdminClubsPage } from './pages/admin/AdminClubsPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminUploadPage } from './pages/admin/AdminUploadPage';
@@ -19,6 +18,8 @@ import { AdminChangeRequestsPage } from './pages/admin/AdminChangeRequestsPage';
 import { MatchCenterPage } from './pages/matchCenter/MatchCenterPage';
 import { PlayersPage } from './pages/players/PlayersPage';
 import { PlayerProfilePage } from './pages/players/PlayerProfilePage';
+import { SeasonDashboardPage } from './pages/season/SeasonDashboardPage';
+import { BoardroomPage } from './pages/boardroom/BoardroomPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -94,7 +95,7 @@ export function App() {
                     path="/season"
                     element={
                       <RoleGuard allowedRoles={['TECH_STAFF']}>
-                        <WorkspaceSectionPage titleKey="nav.season" sectionKind="club" />
+                        <SeasonDashboardPage />
                       </RoleGuard>
                     }
                   />
@@ -128,7 +129,7 @@ export function App() {
                     path="/boardroom"
                     element={
                       <RoleGuard allowedRoles={['BOARDROOM']}>
-                        <WorkspaceSectionPage titleKey="nav.boardroom" sectionKind="boardroom" />
+                        <BoardroomPage />
                       </RoleGuard>
                     }
                   />

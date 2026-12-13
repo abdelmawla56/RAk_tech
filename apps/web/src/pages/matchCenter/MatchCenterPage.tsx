@@ -2,10 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { PlayCircle } from 'lucide-react';
-import { formatStatNumber, type MatchEvent } from '@raktech/shared';
+import { FileDown, PlayCircle } from 'lucide-react';
+import {
+  computePassingAnalytics,
+  computeShootingAnalytics,
+  formatStatNumber,
+  type MatchEvent,
+} from '@raktech/shared';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../lib/apiClient';
+import { exportBrandedPdfReport } from '../../lib/pdfExport';
 import { EmptyState, ErrorState, LoadingState } from '../../components/States';
 import { VideoPlayerDrawer } from '../../components/video/VideoPlayerDrawer';
 import { OverviewTab } from './OverviewTab';
@@ -40,7 +46,7 @@ const TABS: ReadonlyArray<{ key: MatchCenterTab; label: string }> = [
 
 export function MatchCenterPage() {
   const { accessToken, club } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [selectedMatchId, setSelectedMatchId] = useState<string>('');
   const [activeTab, setActiveTab] = useState<MatchCenterTab>('overview');
@@ -99,6 +105,54 @@ export function MatchCenterPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {center && (
+            <button
+              type="button"
+              onClick={() => {
+                const passing = computePassingAnalytics(center.events);
+                const shooting = computeShootingAnalytics(center.events);
+                exportBrandedPdfReport({
+                  reportTitle: `Match Report — vs ${center.match.opponentName}`,
+                  subtitle: `${center.match.competition} · ${center.match.round} · ${center.match.matchDate}`,
+                  club,
+                  locale: i18n.language === 'ar' ? 'ar' : 'en',
+                  kpis: [
+                    {
+                      label: 'Score (HT)',
+                      value: `${center.match.fullTimeGoalsFor}-${center.match.fullTimeGoalsAgainst} (${center.match.halfTimeGoalsFor}-${center.match.halfTimeGoalsAgainst})`,
+                    },
+                    { label: 'xG / xGOT', value: `${formatStatNumber(shooting.totalXg, 2)} / ${formatStatNumber(shooting.totalXgot, 2)}` },
+                    { label: 'Pass Accuracy', value: `${formatStatNumber(passing.accuracyPct, 1)}%` },
+                    { label: 'Progressive Passes', value: formatStatNumber(passing.progressive) },
+                    { label: 'Zone 14 / Box Entries', value: `${passing.zone14} / ${passing.boxEntries}` },
+                    { label: 'Shots (On Target)', value: `${shooting.totalShots} (${shooting.onTarget})` },
+                  ],
+                  sections: [
+                    {
+                      title: 'Player Match Summary',
+                      columns: ['Player', 'Mins', 'Passes', 'Prog', 'Shots', 'xG', 'Dist (km)'],
+                      rows: center.playerStats.map((s) => {
+                        const pl = center.players.find((p) => p.id === s.playerId);
+                        return [
+                          (pl?.fullName ?? '—').replace(' (Demo)', ''),
+                          formatStatNumber(s.minutesPlayed),
+                          `${s.passesCompleted}/${s.passesAttempted}`,
+                          formatStatNumber(s.progressivePasses),
+                          formatStatNumber(s.shots),
+                          formatStatNumber(s.xg, 2),
+                          formatStatNumber(s.estimatedDistanceKm, 1),
+                        ];
+                      }),
+                    },
+                  ],
+                });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-[var(--color-text)] hover:bg-surface-muted"
+            >
+              <FileDown className="h-4 w-4" />
+              <span>PDF</span>
+            </button>
+          )}
           {center?.video && (
             <button
               type="button"

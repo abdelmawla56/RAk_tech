@@ -25,6 +25,9 @@ export const DEMO_CLUB_A_DISABLED_ID = 'a3333333-3333-4333-8333-333333333333';
 export const DEMO_CLUB_B_TECH_ID = 'b1111111-1111-4111-8111-111111111111';
 export const DEMO_CLUB_B_BOARD_ID = 'b2222222-2222-4222-8222-222222222222';
 
+export const DEMO_MATCH_A_R11_ID = '31111111-1111-4111-8111-000000000011';
+export const DEMO_MATCH_A_R12_ID = '31111111-1111-4111-8111-000000000012';
+export const DEMO_MATCH_A_R13_ID = '31111111-1111-4111-8111-000000000013';
 export const DEMO_MATCH_A_PUBLISHED_ID = '31111111-1111-4111-8111-111111111111';
 export const DEMO_MATCH_A_DRAFT_ID = '31111111-1111-4111-8111-222222222222';
 export const DEMO_MATCH_B_PUBLISHED_ID = '32222222-2222-4222-8222-111111111111';
@@ -189,6 +192,60 @@ export function createInitialMockState() {
 
   const matches: Match[] = [
     {
+      id: DEMO_MATCH_A_R11_ID,
+      clubId: DEMO_CLUB_A_ID,
+      season: '2025/26',
+      competition: 'Egyptian Premier League',
+      round: 'Round 11',
+      matchDate: '2025-12-21',
+      opponentName: 'Ismaily SC (Demo)',
+      isHome: true,
+      fullTimeGoalsFor: 3,
+      fullTimeGoalsAgainst: 1,
+      halfTimeGoalsFor: 2,
+      halfTimeGoalsAgainst: 0,
+      status: 'published',
+      publishedAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+    {
+      id: DEMO_MATCH_A_R12_ID,
+      clubId: DEMO_CLUB_A_ID,
+      season: '2025/26',
+      competition: 'Egyptian Premier League',
+      round: 'Round 12',
+      matchDate: '2025-12-28',
+      opponentName: 'Al-Ittihad Alex (Demo)',
+      isHome: false,
+      fullTimeGoalsFor: 1,
+      fullTimeGoalsAgainst: 1,
+      halfTimeGoalsFor: 0,
+      halfTimeGoalsAgainst: 1,
+      status: 'published',
+      publishedAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+    {
+      id: DEMO_MATCH_A_R13_ID,
+      clubId: DEMO_CLUB_A_ID,
+      season: '2025/26',
+      competition: 'Egyptian Premier League',
+      round: 'Round 13',
+      matchDate: '2026-01-04',
+      opponentName: 'ENPPI SC (Demo)',
+      isHome: true,
+      fullTimeGoalsFor: 2,
+      fullTimeGoalsAgainst: 1,
+      halfTimeGoalsFor: 1,
+      halfTimeGoalsAgainst: 1,
+      status: 'published',
+      publishedAt: NOW,
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+    {
       id: DEMO_MATCH_A_PUBLISHED_ID,
       clubId: DEMO_CLUB_A_ID,
       season: '2025/26',
@@ -268,6 +325,9 @@ export function createInitialMockState() {
   ];
 
   const events: MatchEvent[] = [
+    ...buildClubADemoEvents(DEMO_MATCH_A_R11_ID, DEMO_CLUB_A_ID).slice(0, 68),
+    ...buildClubADemoEvents(DEMO_MATCH_A_R12_ID, DEMO_CLUB_A_ID).slice(0, 60),
+    ...buildClubADemoEvents(DEMO_MATCH_A_R13_ID, DEMO_CLUB_A_ID).slice(0, 76),
     ...buildClubADemoEvents(DEMO_MATCH_A_PUBLISHED_ID, DEMO_CLUB_A_ID),
     {
       id: '62222222-2222-4222-8222-111111111111',

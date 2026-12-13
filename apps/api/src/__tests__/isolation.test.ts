@@ -70,8 +70,15 @@ describe('Multi-tenant isolation (Repository, API & Video)', () => {
       }),
     );
     expect(ownMatchesRes.status).toBe(200);
-    const ownMatchesJson = (await ownMatchesRes.json()) as { matches: Array<{ id: string }> };
-    expect(ownMatchesJson.matches.map((m) => m.id)).toEqual([DEMO_MATCH_A_PUBLISHED_ID]);
+    const ownMatchesJson = (await ownMatchesRes.json()) as {
+      matches: Array<{ id: string; clubId: string; status: string }>;
+    };
+    expect(ownMatchesJson.matches.length).toBeGreaterThanOrEqual(1);
+    expect(
+      ownMatchesJson.matches.every((m) => m.clubId === DEMO_CLUB_A_ID && m.status === 'published'),
+    ).toBe(true);
+    expect(ownMatchesJson.matches.some((m) => m.id === DEMO_MATCH_A_PUBLISHED_ID)).toBe(true);
+    expect(ownMatchesJson.matches.some((m) => m.id === DEMO_MATCH_A_DRAFT_ID)).toBe(false);
 
     // Club A cannot read its own draft match
     const draftMatchRes = await handler(

@@ -117,6 +117,13 @@ export const apiClient = {
       stats: PlayerMatchStats[];
       matches: Match[];
     }>(`/api/players/${encodeURIComponent(playerId)}`, { token }),
+  getSeasonData: (token: string, clubId?: string) =>
+    apiFetch<{
+      matches: Match[];
+      players: Player[];
+      events: MatchEvent[];
+      stats: PlayerMatchStats[];
+    }>(clubId ? `/api/season?clubId=${encodeURIComponent(clubId)}` : '/api/season', { token }),
   listClubs: (token: string) => apiFetch<{ clubs: Club[] }>('/api/clubs', { token }),
   createClub: (token: string, input: CreateClubInput) =>
     apiFetch<{ club: Club }>('/api/admin/clubs', { method: 'POST', token, body: input }),

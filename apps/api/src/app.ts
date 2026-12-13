@@ -402,6 +402,29 @@ export function createApiHandler(providers: ProviderBundle) {
         return jsonResponse({ club });
       }
 
+      // Season & Boardroom aggregated payload (published matches only, strictly tenant-scoped)
+      if (req.method === 'GET' && pathname === '/api/season') {
+        const clubId = url.searchParams.get('clubId') ?? actor.user.clubId;
+        if (!clubId) return jsonResponse({ error: 'CLUB_ID_REQUIRED' }, 400);
+        if (actor.user.role !== 'ADMIN' && actor.user.clubId !== clubId) {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const [matches, players] = await Promise.all([
+          providers.repo.listMatches(actor, clubId),
+          providers.repo.listPlayers(actor, clubId),
+        ]);
+        const [eventsNested, statsNested] = await Promise.all([
+          Promise.all(matches.map((m) => providers.repo.listMatchEvents(actor, m.id))),
+          Promise.all(matches.map((m) => providers.repo.listPlayerMatchStats(actor, m.id))),
+        ]);
+        return jsonResponse({
+          matches,
+          players,
+          events: eventsNested.flat(),
+          stats: statsNested.flat(),
+        });
+      }
+
       // Players squad + aggregated published match data (strictly scoped to actor's club)
       if (req.method === 'GET' && pathname === '/api/players') {
         const clubId = url.searchParams.get('clubId') ?? actor.user.clubId;
