@@ -1,0 +1,74 @@
+{
+  "app": {
+    "brandName": "RakTech Sports",
+    "tagline": "Football Performance Analytics Platform",
+    "demoBadge": "DEMO MODE",
+    "demoDataNote": "Labelled demo data — no live backend keys connected"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "email": "Work email",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "backToLogin": "Back to sign in",
+    "noPublicSignup": "Invitation only. Contact RakTech Sports to request access.",
+    "demoAccountsTitle": "Demo Accounts (One-Click Sign In)",
+    "demoAccountsSubtitle": "Explore each role and club theme without credentials.",
+    "invalidCredentials": "Invalid email or password.",
+    "accountDisabled": "This account has been disabled. Contact your administrator.",
+    "genericError": "Unable to complete sign in. Please try again.",
+    "resetTitle": "Reset your password",
+    "resetSubtitle": "Enter your invited email address and we will send a password reset link.",
+    "resetSubmit": "Send reset link",
+    "resetSuccess": "If an account exists for that email, a reset link has been sent.",
+    "setPasswordTitle": "Set your password",
+    "setPasswordSubtitle": "Choose a strong password (minimum 8 characters) to activate your account.",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "passwordMismatch": "Passwords do not match.",
+    "passwordTooShort": "Password must be at least 8 characters.",
+    "setPasswordSubmit": "Save password",
+    "setPasswordSuccess": "Password updated. You can now sign in."
+  },
+  "roles": {
+    "ADMIN": "RakTech Admin",
+    "TECH_STAFF": "Technical Staff",
+    "BOARDROOM": "Boardroom"
+  },
+  "nav": {
+    "season": "Season Dashboard",
+    "matchCenter": "Match Center",
+    "players": "Players",
+    "boardroom": "Boardroom",
+    "adminClubs": "Clubs & Config",
+    "adminUsers": "Users & Invites",
+    "adminUpload": "Upload Match",
+    "adminReview": "Review & Publish",
+    "adminRequests": "Change Requests"
+  },
+  "controls": {
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "switchLanguage": "العربية",
+    "menu": "Menu",
+    "retry": "Try again"
+  },
+  "states": {
+    "loading": "Loading analytics...",
+    "emptyTitle": "No data available yet",
+    "emptyDescription": "Published matches and analytics for your club will appear here.",
+    "errorTitle": "Something went wrong",
+    "accessDeniedTitle": "Access restricted",
+    "accessDeniedDescription": "Your role does not have permission to view this section."
+  },
+  "shell": {
+    "phaseReady": "Phase 1 Foundation Active",
+    "welcomeBack": "Welcome back",
+    "publishedMatches": "Published Matches",
+    "readOnlyNotice": "Read-only executive view",
+    "adminBrandingNotice": "Admin screens use RakTech Sports branding only",
+    "comingInNextPhase": "Full analytics module scheduled in upcoming phase",
+    "termsPreview": "Core metrics preserved in English: xG, xGOT, Zone 14, Per 90"
+  }
+}

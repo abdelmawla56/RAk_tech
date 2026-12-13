@@ -1,0 +1,74 @@
+{
+  "app": {
+    "brandName": "RakTech Sports",
+    "tagline": "منصة تحليل الأداء التكتيكي لكرة القدم",
+    "demoBadge": "وضع تجريبي",
+    "demoDataNote": "بيانات تجريبية — غير مرتبطة ببيئة إنتاج فعلية"
+  },
+  "auth": {
+    "signIn": "تسجيل الدخول",
+    "signOut": "تسجيل الخروج",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "forgotPassword": "نسيت كلمة المرور؟",
+    "backToLogin": "العودة لتسجيل الدخول",
+    "noPublicSignup": "الدخول بدعوة فقط. تواصل مع RakTech Sports للحصول على حساب.",
+    "demoAccountsTitle": "حسابات تجريبية (دخول سريع)",
+    "demoAccountsSubtitle": "استعرض صلاحيات كل دور وهوية كل نادٍ مباشرة.",
+    "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    "accountDisabled": "تم تعطيل هذا الحساب. يرجى التواصل مع الإدارة.",
+    "genericError": "تعذر تسجيل الدخول. يرجى المحاولة مرة أخرى.",
+    "resetTitle": "إعادة تعيين كلمة المرور",
+    "resetSubtitle": "أدخل بريدك الإلكتروني وسنرسل لك رابط إعادة التعيين.",
+    "resetSubmit": "إرسال رابط التعيين",
+    "resetSuccess": "في حال وجود حساب لهذا البريد، تم إرسال رابط إعادة التعيين.",
+    "setPasswordTitle": "تعيين كلمة المرور",
+    "setPasswordSubtitle": "اختر كلمة مرور قوية (8 أحرف على الأقل) لتفعيل حسابك.",
+    "newPassword": "كلمة المرور الجديدة",
+    "confirmPassword": "تأكيد كلمة المرور",
+    "passwordMismatch": "كلمتا المرور غير متطابقتين.",
+    "passwordTooShort": "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
+    "setPasswordSubmit": "حفظ كلمة المرور",
+    "setPasswordSuccess": "تم تحديث كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن."
+  },
+  "roles": {
+    "ADMIN": "إدارة RakTech",
+    "TECH_STAFF": "الجهاز الفني",
+    "BOARDROOM": "مجلس الإدارة"
+  },
+  "nav": {
+    "season": "لوحة الموسم",
+    "matchCenter": "مركز المباريات",
+    "players": "اللاعبون",
+    "boardroom": "مجلس الإدارة",
+    "adminClubs": "الأندية والإعدادات",
+    "adminUsers": "المستخدمون والدعوات",
+    "adminUpload": "رفع مباراة",
+    "adminReview": "المراجعة والنشر",
+    "adminRequests": "طلبات التعديل"
+  },
+  "controls": {
+    "lightMode": "الوضع الفاتح",
+    "darkMode": "الوضع الداكن",
+    "switchLanguage": "English",
+    "menu": "القائمة",
+    "retry": "إعادة المحاولة"
+  },
+  "states": {
+    "loading": "جارٍ تحميل البيانات...",
+    "emptyTitle": "لا توجد بيانات بعد",
+    "emptyDescription": "ستظهر المباريات المنشورة وتحليلات ناديك هنا فور توفرها.",
+    "errorTitle": "حدث خطأ غير متوقع",
+    "accessDeniedTitle": "الصلاحية غير متاحة",
+    "accessDeniedDescription": "دورك الحالي لا يسمح بعرض هذا القسم."
+  },
+  "shell": {
+    "phaseReady": "تم تفعيل أساسيات المرحلة الأولى",
+    "welcomeBack": "مرحباً بعودتك",
+    "publishedMatches": "المباريات المنشورة",
+    "readOnlyNotice": "عرض تنفيذي للقراءة فقط",
+    "adminBrandingNotice": "تستخدم شاشات الإدارة ألوان RakTech Sports فقط",
+    "comingInNextPhase": "سيتم استكمال هذه الوحدة التحليلية في المرحلة القادمة",
+    "termsPreview": "المصطلحات التكتيكية تبقى بالإنجليزية: xG, xGOT, Zone 14, Per 90"
+  }
+}

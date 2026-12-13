@@ -1,0 +1,29 @@
+{
+  "$comment": "Default shape for per-club branding & configuration stored in clubs.config (JSONB). Applied at login with no redeploy.",
+  "clubName": {
+    "en": "Al-Ahly SC (Demo)",
+    "ar": "النادي الأهلي (تجريبي)"
+  },
+  "shortName": {
+    "en": "AHL",
+    "ar": "الأهلي"
+  },
+  "logoUrl": "/demo/logos/club-a.svg",
+  "logoDarkUrl": "/demo/logos/club-a.svg",
+  "theme": {
+    "accentColor": "#C8102E",
+    "accentHoverColor": "#A50D26",
+    "accentForeground": "#FFFFFF"
+  },
+  "defaults": {
+    "locale": "en",
+    "colorMode": "light",
+    "videoSeekPaddingSec": 5
+  },
+  "features": {
+    "boardroomEnabled": true,
+    "tacticalDrawingEnabled": true,
+    "pdfExportEnabled": true,
+    "aiInsightsEnabled": true
+  }
+}
