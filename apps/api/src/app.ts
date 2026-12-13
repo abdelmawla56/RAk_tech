@@ -415,6 +415,22 @@ export function createApiHandler(providers: ProviderBundle) {
         return jsonResponse({ matches });
       }
 
+      // Match center full payload (strictly scoped by clubId & published status)
+      const matchCenterRoute = /^\/api\/matches\/([^/]+)\/center$/.exec(pathname);
+      if (req.method === 'GET' && matchCenterRoute?.[1]) {
+        const match = await providers.repo.getMatchById(actor, matchCenterRoute[1]);
+        if (!match) {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const [players, events, playerStats, video] = await Promise.all([
+          providers.repo.listPlayers(actor, match.clubId),
+          providers.repo.listMatchEvents(actor, match.id),
+          providers.repo.listPlayerMatchStats(actor, match.id),
+          providers.repo.getMatchVideo(actor, match.id),
+        ]);
+        return jsonResponse({ match, players, events, playerStats, video });
+      }
+
       // Match signed video URL
       const videoUrlMatch = /^\/api\/matches\/([^/]+)\/video-url$/.exec(pathname);
       if (req.method === 'GET' && videoUrlMatch?.[1]) {

@@ -16,6 +16,7 @@ import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminUploadPage } from './pages/admin/AdminUploadPage';
 import { AdminReviewPage } from './pages/admin/AdminReviewPage';
 import { AdminChangeRequestsPage } from './pages/admin/AdminChangeRequestsPage';
+import { MatchCenterPage } from './pages/matchCenter/MatchCenterPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -99,7 +100,7 @@ export function App() {
                     path="/match-center"
                     element={
                       <RoleGuard allowedRoles={['TECH_STAFF']}>
-                        <WorkspaceSectionPage titleKey="nav.matchCenter" sectionKind="club" />
+                        <MatchCenterPage />
                       </RoleGuard>
                     }
                   />

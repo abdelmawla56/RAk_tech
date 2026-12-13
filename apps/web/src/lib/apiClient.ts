@@ -5,7 +5,11 @@ import type {
   CreateClubInput,
   InviteUserInput,
   Match,
+  MatchEvent,
   MatchIngestInput,
+  MatchVideo,
+  Player,
+  PlayerMatchStats,
   SignedUploadUrl,
   UpdateChangeRequestInput,
   UpdateClubInput,
@@ -85,6 +89,14 @@ export const apiClient = {
       clubId ? `/api/matches?clubId=${encodeURIComponent(clubId)}` : '/api/matches',
       { token },
     ),
+  getMatchCenter: (token: string, matchId: string) =>
+    apiFetch<{
+      match: Match;
+      players: Player[];
+      events: MatchEvent[];
+      playerStats: PlayerMatchStats[];
+      video: MatchVideo | null;
+    }>(`/api/matches/${encodeURIComponent(matchId)}/center`, { token }),
   listClubs: (token: string) => apiFetch<{ clubs: Club[] }>('/api/clubs', { token }),
   createClub: (token: string, input: CreateClubInput) =>
     apiFetch<{ club: Club }>('/api/admin/clubs', { method: 'POST', token, body: input }),

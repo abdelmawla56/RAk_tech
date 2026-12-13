@@ -102,7 +102,21 @@ describe('Multi-tenant isolation (Repository, API & Video)', () => {
     expect(await mock.repo.listMatchEvents(actorA, DEMO_MATCH_B_PUBLISHED_ID)).toEqual([]);
     expect(await mock.repo.listPlayerMatchStats(actorA, DEMO_MATCH_B_PUBLISHED_ID)).toEqual([]);
 
-    // 4. Video isolation: Club A cannot obtain a signed video URL for Club B's match
+    // 4. Video & Match Center isolation: Club A cannot obtain Club B's match center or video URL
+    const clubACenterRes = await handler(
+      new Request(`http://localhost/api/matches/${DEMO_MATCH_A_PUBLISHED_ID}/center`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    );
+    expect(clubACenterRes.status).toBe(200);
+
+    const clubBCenterRes = await handler(
+      new Request(`http://localhost/api/matches/${DEMO_MATCH_B_PUBLISHED_ID}/center`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    );
+    expect(clubBCenterRes.status).toBe(403);
+
     const clubBVideoUrlRes = await handler(
       new Request(`http://localhost/api/matches/${DEMO_MATCH_B_PUBLISHED_ID}/video-url`, {
         headers: { Authorization: `Bearer ${token}` },

@@ -9,6 +9,7 @@ import type {
   UserProfile,
   ValidationReport,
 } from '@raktech/shared';
+import { buildClubADemoEvents, buildClubADemoPlayers } from './demoMatchFixture.js';
 
 export const DEMO_CLUB_A_ID = '11111111-1111-4111-8111-111111111111';
 export const DEMO_CLUB_B_ID = '22222222-2222-4222-8222-222222222222';
@@ -170,24 +171,7 @@ export function createInitialMockState() {
   ];
 
   const players: Player[] = [
-    {
-      id: '41111111-1111-4111-8111-111111111111',
-      clubId: DEMO_CLUB_A_ID,
-      fullName: 'Emam Ashour (Demo)',
-      shirtNumber: 22,
-      position: 'CM',
-      isActive: true,
-      createdAt: NOW,
-    },
-    {
-      id: '41111111-1111-4111-8111-222222222222',
-      clubId: DEMO_CLUB_A_ID,
-      fullName: 'Wessam Abou Ali (Demo)',
-      shirtNumber: 9,
-      position: 'ST',
-      isActive: true,
-      createdAt: NOW,
-    },
+    ...buildClubADemoPlayers(DEMO_CLUB_A_ID, NOW),
     {
       id: '42222222-2222-4222-8222-111111111111',
       clubId: DEMO_CLUB_B_ID,
@@ -280,27 +264,7 @@ export function createInitialMockState() {
   ];
 
   const events: MatchEvent[] = [
-    {
-      id: '61111111-1111-4111-8111-111111111111',
-      matchId: DEMO_MATCH_A_PUBLISHED_ID,
-      clubId: DEMO_CLUB_A_ID,
-      playerId: '41111111-1111-4111-8111-222222222222',
-      half: 1,
-      minute: 23,
-      second: 14,
-      type: 'shot',
-      result: 'goal',
-      startX: 88,
-      startY: 52,
-      endX: 100,
-      endY: 48,
-      goalY: 48,
-      goalZ: 0.4,
-      xg: 0.34,
-      xgot: 0.62,
-      flags: { isSetPiece: false },
-      raw: {},
-    },
+    ...buildClubADemoEvents(DEMO_MATCH_A_PUBLISHED_ID, DEMO_CLUB_A_ID),
     {
       id: '62222222-2222-4222-8222-111111111111',
       matchId: DEMO_MATCH_B_PUBLISHED_ID,
