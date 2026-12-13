@@ -4,18 +4,25 @@ import type {
   AuthContext,
   AuthProvider,
   AuthSession,
+  ChangeRequest,
   Club,
   ClubConfig,
+  CreateChangeRequestInput,
+  CreateClubInput,
   DataRepository,
   FileStore,
   Match,
   MatchEvent,
+  MatchIngestInput,
   MatchVideo,
   Player,
   PlayerMatchStats,
   Role,
   SignedUploadUrl,
+  UpdateChangeRequestInput,
+  UpdateClubInput,
   UserProfile,
+  ValidationReport,
   VideoProvider,
   VideoRangeResult,
 } from '@raktech/shared';
@@ -226,18 +233,44 @@ export class SupabaseDataRepository implements DataRepository {
     return mapClubRow(data as Record<string, unknown>);
   }
 
-  async updateClubConfig(actor: AuthContext, clubId: string, config: ClubConfig): Promise<Club> {
-    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
-      throw new Error('FORBIDDEN');
-    }
+  async createClub(actor: AuthContext, input: CreateClubInput): Promise<Club> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
     const { data, error } = await this.adminClient
       .from('clubs')
-      .update({ config })
+      .insert({
+        slug: input.slug,
+        name: input.name,
+        max_users: input.maxUsers,
+        drive_folder_id: input.driveFolderId ?? null,
+        config: input.config,
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'CREATE_CLUB_FAILED');
+    return mapClubRow(data as Record<string, unknown>);
+  }
+
+  async updateClub(actor: AuthContext, clubId: string, input: UpdateClubInput): Promise<Club> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const patch: Record<string, unknown> = {};
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.maxUsers !== undefined) patch.max_users = input.maxUsers;
+    if (input.isActive !== undefined) patch.is_active = input.isActive;
+    if (input.driveFolderId !== undefined) patch.drive_folder_id = input.driveFolderId;
+    if (input.config !== undefined) patch.config = input.config;
+
+    const { data, error } = await this.adminClient
+      .from('clubs')
+      .update(patch)
       .eq('id', clubId)
       .select('*')
       .single();
     if (error || !data) throw new Error(error?.message ?? 'UPDATE_FAILED');
     return mapClubRow(data as Record<string, unknown>);
+  }
+
+  async updateClubConfig(actor: AuthContext, clubId: string, config: ClubConfig): Promise<Club> {
+    return this.updateClub(actor, clubId, { config });
   }
 
   async listUsers(actor: AuthContext, clubId?: string): Promise<UserProfile[]> {
@@ -251,6 +284,19 @@ export class SupabaseDataRepository implements DataRepository {
     const { data, error } = await query;
     if (error || !data) return [];
     return data.map((r) => mapUserRow(r as Record<string, unknown>));
+  }
+
+  async setUserActive(actor: AuthContext, userId: string, isActive: boolean): Promise<UserProfile> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    if (userId === actor.user.id && !isActive) throw new Error('CANNOT_DISABLE_SELF');
+    const { data, error } = await this.adminClient
+      .from('users')
+      .update({ is_active: isActive })
+      .eq('id', userId)
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'UPDATE_USER_FAILED');
+    return mapUserRow(data as Record<string, unknown>);
   }
 
   async listPlayers(actor: AuthContext, clubId: string): Promise<Player[]> {
@@ -282,6 +328,15 @@ export class SupabaseDataRepository implements DataRepository {
     if (actor.user.role !== 'ADMIN') {
       query = query.eq('status', 'published');
     }
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data.map((r) => mapMatchRow(r as Record<string, unknown>));
+  }
+
+  async listAllMatches(actor: AuthContext, clubId?: string): Promise<Match[]> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    let query = this.adminClient.from('matches').select('*').order('match_date', { ascending: false });
+    if (clubId) query = query.eq('club_id', clubId);
     const { data, error } = await query;
     if (error || !data) return [];
     return data.map((r) => mapMatchRow(r as Record<string, unknown>));
@@ -383,6 +438,238 @@ export class SupabaseDataRepository implements DataRepository {
       recoveries: Number(s.recoveries),
       estimatedDistanceKm: Number(s.estimated_distance_km),
     }));
+  }
+
+  async createIngestedDraftMatch(
+    actor: AuthContext,
+    params: {
+      input: MatchIngestInput;
+      events: Array<Omit<MatchEvent, 'id' | 'matchId' | 'clubId'>>;
+      playerStats: Array<Omit<PlayerMatchStats, 'id' | 'matchId' | 'clubId'>>;
+      report: ValidationReport;
+    },
+  ): Promise<{ match: Match; report: ValidationReport }> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const { input } = params;
+    const { data: matchRow, error: matchErr } = await this.adminClient
+      .from('matches')
+      .insert({
+        club_id: input.clubId,
+        season: input.season,
+        competition: input.competition,
+        round: input.round,
+        match_date: input.matchDate,
+        opponent_name: input.opponentName,
+        is_home: input.isHome,
+        full_time_goals_for: input.fullTimeGoalsFor,
+        full_time_goals_against: input.fullTimeGoalsAgainst,
+        half_time_goals_for: input.halfTimeGoalsFor,
+        half_time_goals_against: input.halfTimeGoalsAgainst,
+        status: 'draft',
+      })
+      .select('*')
+      .single();
+
+    if (matchErr || !matchRow) throw new Error(matchErr?.message ?? 'CREATE_MATCH_FAILED');
+    const match = mapMatchRow(matchRow as Record<string, unknown>);
+
+    await this.adminClient.from('match_videos').insert({
+      match_id: match.id,
+      club_id: input.clubId,
+      drive_file_id: input.driveFileId,
+      first_half_offset_sec: input.firstHalfOffsetSec,
+      second_half_offset_sec: input.secondHalfOffsetSec,
+    });
+
+    if (params.events.length > 0) {
+      await this.adminClient.from('events').insert(
+        params.events.map((e) => ({
+          match_id: match.id,
+          club_id: input.clubId,
+          player_id: e.playerId,
+          half: e.half,
+          minute: e.minute,
+          second: e.second,
+          type: e.type,
+          result: e.result,
+          start_x: e.startX,
+          start_y: e.startY,
+          end_x: e.endX,
+          end_y: e.endY,
+          goal_y: e.goalY,
+          goal_z: e.goalZ,
+          xg: e.xg,
+          xgot: e.xgot,
+          flags: e.flags,
+          raw: e.raw,
+        })),
+      );
+    }
+
+    if (params.playerStats.length > 0) {
+      await this.adminClient.from('player_match_stats').insert(
+        params.playerStats.map((s) => ({
+          match_id: match.id,
+          club_id: input.clubId,
+          player_id: s.playerId,
+          minutes_played: s.minutesPlayed,
+          passes_attempted: s.passesAttempted,
+          passes_completed: s.passesCompleted,
+          progressive_passes: s.progressivePasses,
+          key_passes: s.keyPasses,
+          shots: s.shots,
+          shots_on_target: s.shotsOnTarget,
+          goals: s.goals,
+          xg: s.xg,
+          xgot: s.xgot,
+          duels_won: s.duelsWon,
+          duels_total: s.duelsTotal,
+          recoveries: s.recoveries,
+          estimated_distance_km: s.estimatedDistanceKm,
+        })),
+      );
+    }
+
+    return { match, report: params.report };
+  }
+
+  async getMatchValidationReport(
+    actor: AuthContext,
+    matchId: string,
+  ): Promise<ValidationReport | null> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const match = await this.getMatchById(actor, matchId);
+    if (!match) return null;
+    const [events, stats] = await Promise.all([
+      this.listMatchEvents(actor, matchId),
+      this.listPlayerMatchStats(actor, matchId),
+    ]);
+    const goalsInEvents = events.filter((e) => e.type === 'shot' && e.result === 'goal').length;
+    const totalPassEvents = events.filter((e) => e.type === 'pass').length;
+    const sumPlayerPasses = stats.reduce((a, s) => a + s.passesAttempted, 0);
+    return {
+      canPublish: events.length > 0,
+      attackDirection: { firstHalf: 'L2R', secondHalf: 'R2L', valid: true },
+      totals: {
+        totalEvents: events.length,
+        matchedEvents: events.filter((e) => e.playerId !== null).length,
+        unmatchedPlayers: [],
+        goalsInEvents,
+        expectedGoalsFor: match.fullTimeGoalsFor,
+        sumPlayerPasses,
+        totalPassEvents,
+        totalsMatch: goalsInEvents === match.fullTimeGoalsFor && sumPlayerPasses === totalPassEvents,
+      },
+      errors: [],
+      warnings: [],
+    };
+  }
+
+  async publishMatch(actor: AuthContext, matchId: string): Promise<Match> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const report = await this.getMatchValidationReport(actor, matchId);
+    if (report && !report.canPublish) throw new Error('VALIDATION_BLOCKED');
+
+    const { data, error } = await this.adminClient
+      .from('matches')
+      .update({ status: 'published', published_at: new Date().toISOString() })
+      .eq('id', matchId)
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'PUBLISH_FAILED');
+    return mapMatchRow(data as Record<string, unknown>);
+  }
+
+  async listChangeRequests(actor: AuthContext, clubId?: string): Promise<ChangeRequest[]> {
+    if (!actor.user.isActive) return [];
+    let query = this.adminClient
+      .from('change_requests')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (actor.user.role === 'ADMIN') {
+      if (clubId) query = query.eq('club_id', clubId);
+    } else if (actor.user.clubId) {
+      query = query.eq('club_id', actor.user.clubId);
+    } else {
+      return [];
+    }
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data.map((r) => ({
+      id: String(r.id),
+      clubId: String(r.club_id),
+      matchId: r.match_id ? String(r.match_id) : null,
+      requestedBy: String(r.requested_by),
+      category: String(r.category),
+      description: String(r.description),
+      status: r.status as ChangeRequest['status'],
+      adminNote: r.admin_note ? String(r.admin_note) : null,
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+  }
+
+  async createChangeRequest(
+    actor: AuthContext,
+    input: CreateChangeRequestInput,
+  ): Promise<ChangeRequest> {
+    if (!actor.user.isActive || actor.user.role !== 'TECH_STAFF' || !actor.user.clubId) {
+      throw new Error('FORBIDDEN');
+    }
+    const { data, error } = await this.adminClient
+      .from('change_requests')
+      .insert({
+        club_id: actor.user.clubId,
+        match_id: input.matchId ?? null,
+        requested_by: actor.user.id,
+        category: input.category,
+        description: input.description,
+      })
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'CREATE_REQUEST_FAILED');
+    return {
+      id: String(data.id),
+      clubId: String(data.club_id),
+      matchId: data.match_id ? String(data.match_id) : null,
+      requestedBy: String(data.requested_by),
+      category: String(data.category),
+      description: String(data.description),
+      status: data.status as ChangeRequest['status'],
+      adminNote: data.admin_note ? String(data.admin_note) : null,
+      createdAt: String(data.created_at),
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  async updateChangeRequest(
+    actor: AuthContext,
+    requestId: string,
+    input: UpdateChangeRequestInput,
+  ): Promise<ChangeRequest> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) throw new Error('FORBIDDEN');
+    const { data, error } = await this.adminClient
+      .from('change_requests')
+      .update({
+        status: input.status,
+        admin_note: input.adminNote ?? null,
+      })
+      .eq('id', requestId)
+      .select('*')
+      .single();
+    if (error || !data) throw new Error(error?.message ?? 'UPDATE_REQUEST_FAILED');
+    return {
+      id: String(data.id),
+      clubId: String(data.club_id),
+      matchId: data.match_id ? String(data.match_id) : null,
+      requestedBy: String(data.requested_by),
+      category: String(data.category),
+      description: String(data.description),
+      status: data.status as ChangeRequest['status'],
+      adminNote: data.admin_note ? String(data.admin_note) : null,
+      createdAt: String(data.created_at),
+      updatedAt: String(data.updated_at),
+    };
   }
 }
 

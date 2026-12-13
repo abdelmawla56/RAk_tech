@@ -1,4 +1,5 @@
 import type {
+  ChangeRequest,
   Club,
   Match,
   MatchEvent,
@@ -6,6 +7,7 @@ import type {
   Player,
   PlayerMatchStats,
   UserProfile,
+  ValidationReport,
 } from '@raktech/shared';
 
 export const DEMO_CLUB_A_ID = '11111111-1111-4111-8111-111111111111';
@@ -365,6 +367,43 @@ export function createInitialMockState() {
     },
   ];
 
+  const changeRequests: ChangeRequest[] = [
+    {
+      id: '81111111-1111-4111-8111-111111111111',
+      clubId: DEMO_CLUB_A_ID,
+      matchId: DEMO_MATCH_A_PUBLISHED_ID,
+      requestedBy: DEMO_CLUB_A_TECH_ID,
+      category: 'Event Correction',
+      description: 'Minute 23 goal assist should be credited to #22 Emam Ashour.',
+      status: 'open',
+      adminNote: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    },
+  ];
+
+  const validationReports = new Map<string, ValidationReport>([
+    [
+      DEMO_MATCH_A_DRAFT_ID,
+      {
+        canPublish: true,
+        attackDirection: { firstHalf: 'L2R', secondHalf: 'R2L', valid: true },
+        totals: {
+          totalEvents: 42,
+          matchedEvents: 42,
+          unmatchedPlayers: [],
+          goalsInEvents: 1,
+          expectedGoalsFor: 1,
+          sumPlayerPasses: 28,
+          totalPassEvents: 28,
+          totalsMatch: true,
+        },
+        errors: [],
+        warnings: [],
+      },
+    ],
+  ]);
+
   const passwords = new Map<string, string>();
   for (const user of users) {
     passwords.set(user.email.toLowerCase(), DEMO_PASSWORD);
@@ -378,6 +417,8 @@ export function createInitialMockState() {
     matchVideos,
     events,
     playerMatchStats,
+    changeRequests,
+    validationReports,
     passwords,
     files: new Map<string, string>(),
   };

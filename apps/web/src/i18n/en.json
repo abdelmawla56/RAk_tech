@@ -70,5 +70,30 @@
     "adminBrandingNotice": "Admin screens use RakTech Sports branding only",
     "comingInNextPhase": "Full analytics module scheduled in upcoming phase",
     "termsPreview": "Core metrics preserved in English: xG, xGOT, Zone 14, Per 90"
+  },
+  "admin": {
+    "clubsTitle": "Clubs & Branding Config",
+    "clubsSubtitle": "Manage club tenants, seat limits, and live theme configs applied at login with no redeploy.",
+    "newClub": "New Club",
+    "saveConfig": "Save Club Config",
+    "saved": "Saved",
+    "usersTitle": "Users & Invitations",
+    "usersSubtitle": "Invite club staff by email (API-only). Enforce per-club max_users and toggle account access.",
+    "inviteUser": "Invite User",
+    "disable": "Disable",
+    "enable": "Enable",
+    "active": "Active",
+    "disabled": "Disabled",
+    "uploadTitle": "Upload Match & CSV Ingestion",
+    "uploadSubtitle": "Upload events.csv & metadata.csv via signed Storage URLs and link the private Google Drive match video.",
+    "loadDemoFixture": "Load Labelled Demo CSV Fixture",
+    "ingestDraft": "Upload & Validate Draft",
+    "reviewTitle": "Review & Publish Matches",
+    "reviewSubtitle": "Inspect the pre-publish validation report before making a match visible to the club.",
+    "publishMatch": "Publish Match",
+    "published": "Published",
+    "draft": "Draft",
+    "requestsTitle": "Club Change Requests",
+    "requestsSubtitle": "Clubs never edit statistics directly. Review and resolve incoming data correction requests."
   }
 }

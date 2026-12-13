@@ -3,18 +3,25 @@ import type {
   AuthContext,
   AuthProvider,
   AuthSession,
+  ChangeRequest,
   Club,
   ClubConfig,
+  CreateChangeRequestInput,
+  CreateClubInput,
   DataRepository,
   FileStore,
   Match,
   MatchEvent,
+  MatchIngestInput,
   MatchVideo,
   Player,
   PlayerMatchStats,
   Role,
   SignedUploadUrl,
+  UpdateChangeRequestInput,
+  UpdateClubInput,
   UserProfile,
+  ValidationReport,
   VideoProvider,
   VideoRangeResult,
 } from '@raktech/shared';
@@ -196,15 +203,46 @@ export class MockDataRepository implements DataRepository {
     return this.state.clubs.find((c) => c.id === clubId) ?? null;
   }
 
-  async updateClubConfig(actor: AuthContext, clubId: string, config: ClubConfig): Promise<Club> {
+  async createClub(actor: AuthContext, input: CreateClubInput): Promise<Club> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    if (this.state.clubs.some((c) => c.slug === input.slug)) {
+      throw new Error('CLUB_SLUG_EXISTS');
+    }
+    const now = new Date().toISOString();
+    const club: Club = {
+      id: crypto.randomUUID(),
+      slug: input.slug,
+      name: input.name,
+      maxUsers: input.maxUsers,
+      isActive: true,
+      driveFolderId: input.driveFolderId ?? null,
+      config: input.config,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.clubs.push(club);
+    return club;
+  }
+
+  async updateClub(actor: AuthContext, clubId: string, input: UpdateClubInput): Promise<Club> {
     if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
       throw new Error('FORBIDDEN');
     }
     const club = this.state.clubs.find((c) => c.id === clubId);
     if (!club) throw new Error('NOT_FOUND');
-    club.config = config;
+    if (input.name !== undefined) club.name = input.name;
+    if (input.maxUsers !== undefined) club.maxUsers = input.maxUsers;
+    if (input.isActive !== undefined) club.isActive = input.isActive;
+    if (input.driveFolderId !== undefined) club.driveFolderId = input.driveFolderId;
+    if (input.config !== undefined) club.config = input.config;
     club.updatedAt = new Date().toISOString();
     return club;
+  }
+
+  async updateClubConfig(actor: AuthContext, clubId: string, config: ClubConfig): Promise<Club> {
+    return this.updateClub(actor, clubId, { config });
   }
 
   async listUsers(actor: AuthContext, clubId?: string): Promise<UserProfile[]> {
@@ -215,6 +253,29 @@ export class MockDataRepository implements DataRepository {
         : [...this.state.users];
     }
     return this.state.users.filter((u) => u.id === actor.user.id);
+  }
+
+  async setUserActive(actor: AuthContext, userId: string, isActive: boolean): Promise<UserProfile> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const user = this.state.users.find((u) => u.id === userId);
+    if (!user) throw new Error('NOT_FOUND');
+    if (user.id === actor.user.id && !isActive) {
+      throw new Error('CANNOT_DISABLE_SELF');
+    }
+    if (isActive && user.clubId) {
+      const club = this.state.clubs.find((c) => c.id === user.clubId);
+      const activeCount = this.state.users.filter(
+        (u) => u.clubId === user.clubId && u.isActive && u.id !== user.id,
+      ).length;
+      if (club && activeCount >= club.maxUsers) {
+        throw new Error('CLUB_MAX_USERS_REACHED');
+      }
+    }
+    user.isActive = isActive;
+    user.updatedAt = new Date().toISOString();
+    return user;
   }
 
   async listPlayers(actor: AuthContext, clubId: string): Promise<Player[]> {
@@ -229,6 +290,15 @@ export class MockDataRepository implements DataRepository {
       if (actor.user.role !== 'ADMIN' && m.status !== 'published') return false;
       return true;
     });
+  }
+
+  async listAllMatches(actor: AuthContext, clubId?: string): Promise<Match[]> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    return clubId
+      ? this.state.matches.filter((m) => m.clubId === clubId)
+      : [...this.state.matches];
   }
 
   async getMatchById(actor: AuthContext, matchId: string): Promise<Match | null> {
@@ -256,6 +326,175 @@ export class MockDataRepository implements DataRepository {
     if (!match) return [];
     return this.state.playerMatchStats.filter((s) => s.matchId === matchId);
   }
+
+  async createIngestedDraftMatch(
+    actor: AuthContext,
+    params: {
+      input: MatchIngestInput;
+      events: Array<Omit<MatchEvent, 'id' | 'matchId' | 'clubId'>>;
+      playerStats: Array<Omit<PlayerMatchStats, 'id' | 'matchId' | 'clubId'>>;
+      report: ValidationReport;
+    },
+  ): Promise<{ match: Match; report: ValidationReport }> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const club = this.state.clubs.find((c) => c.id === params.input.clubId);
+    if (!club) throw new Error('CLUB_NOT_FOUND');
+
+    const now = new Date().toISOString();
+    const matchId = crypto.randomUUID();
+    const match: Match = {
+      id: matchId,
+      clubId: params.input.clubId,
+      season: params.input.season,
+      competition: params.input.competition,
+      round: params.input.round,
+      matchDate: params.input.matchDate,
+      opponentName: params.input.opponentName,
+      isHome: params.input.isHome,
+      fullTimeGoalsFor: params.input.fullTimeGoalsFor,
+      fullTimeGoalsAgainst: params.input.fullTimeGoalsAgainst,
+      halfTimeGoalsFor: params.input.halfTimeGoalsFor,
+      halfTimeGoalsAgainst: params.input.halfTimeGoalsAgainst,
+      status: 'draft',
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.matches.unshift(match);
+
+    this.state.matchVideos.push({
+      id: crypto.randomUUID(),
+      matchId,
+      clubId: params.input.clubId,
+      driveFileId: params.input.driveFileId,
+      firstHalfOffsetSec: params.input.firstHalfOffsetSec,
+      secondHalfOffsetSec: params.input.secondHalfOffsetSec,
+      durationSec: null,
+      createdAt: now,
+    });
+
+    for (const ev of params.events) {
+      this.state.events.push({
+        ...ev,
+        id: crypto.randomUUID(),
+        matchId,
+        clubId: params.input.clubId,
+      });
+    }
+
+    for (const st of params.playerStats) {
+      this.state.playerMatchStats.push({
+        ...st,
+        id: crypto.randomUUID(),
+        matchId,
+        clubId: params.input.clubId,
+      });
+    }
+
+    this.state.validationReports.set(matchId, params.report);
+    return { match, report: params.report };
+  }
+
+  async getMatchValidationReport(
+    actor: AuthContext,
+    matchId: string,
+  ): Promise<ValidationReport | null> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const existing = this.state.validationReports.get(matchId);
+    if (existing) return existing;
+    const match = this.state.matches.find((m) => m.id === matchId);
+    if (!match) return null;
+    const matchEvents = this.state.events.filter((e) => e.matchId === matchId);
+    const matchStats = this.state.playerMatchStats.filter((s) => s.matchId === matchId);
+    return {
+      canPublish: true,
+      attackDirection: { firstHalf: 'L2R', secondHalf: 'R2L', valid: true },
+      totals: {
+        totalEvents: matchEvents.length,
+        matchedEvents: matchEvents.filter((e) => e.playerId !== null).length,
+        unmatchedPlayers: [],
+        goalsInEvents: matchEvents.filter((e) => e.type === 'shot' && e.result === 'goal').length,
+        expectedGoalsFor: match.fullTimeGoalsFor,
+        sumPlayerPasses: matchStats.reduce((a, s) => a + s.passesAttempted, 0),
+        totalPassEvents: matchEvents.filter((e) => e.type === 'pass').length,
+        totalsMatch: true,
+      },
+      errors: [],
+      warnings: [],
+    };
+  }
+
+  async publishMatch(actor: AuthContext, matchId: string): Promise<Match> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const match = this.state.matches.find((m) => m.id === matchId);
+    if (!match) throw new Error('NOT_FOUND');
+
+    const report = await this.getMatchValidationReport(actor, matchId);
+    if (report && !report.canPublish) {
+      throw new Error('VALIDATION_BLOCKED');
+    }
+
+    match.status = 'published';
+    match.publishedAt = new Date().toISOString();
+    match.updatedAt = match.publishedAt;
+    return match;
+  }
+
+  async listChangeRequests(actor: AuthContext, clubId?: string): Promise<ChangeRequest[]> {
+    if (!actor.user.isActive) return [];
+    if (actor.user.role === 'ADMIN') {
+      return clubId
+        ? this.state.changeRequests.filter((r) => r.clubId === clubId)
+        : [...this.state.changeRequests];
+    }
+    return this.state.changeRequests.filter((r) => r.clubId === actor.user.clubId);
+  }
+
+  async createChangeRequest(
+    actor: AuthContext,
+    input: CreateChangeRequestInput,
+  ): Promise<ChangeRequest> {
+    if (!actor.user.isActive || actor.user.role !== 'TECH_STAFF' || !actor.user.clubId) {
+      throw new Error('FORBIDDEN');
+    }
+    const now = new Date().toISOString();
+    const req: ChangeRequest = {
+      id: crypto.randomUUID(),
+      clubId: actor.user.clubId,
+      matchId: input.matchId ?? null,
+      requestedBy: actor.user.id,
+      category: input.category,
+      description: input.description,
+      status: 'open',
+      adminNote: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.state.changeRequests.unshift(req);
+    return req;
+  }
+
+  async updateChangeRequest(
+    actor: AuthContext,
+    requestId: string,
+    input: UpdateChangeRequestInput,
+  ): Promise<ChangeRequest> {
+    if (actor.user.role !== 'ADMIN' || !actor.user.isActive) {
+      throw new Error('FORBIDDEN');
+    }
+    const req = this.state.changeRequests.find((r) => r.id === requestId);
+    if (!req) throw new Error('NOT_FOUND');
+    req.status = input.status;
+    if (input.adminNote !== undefined) req.adminNote = input.adminNote;
+    req.updatedAt = new Date().toISOString();
+    return req;
+  }
 }
 
 export class MockFileStore implements FileStore {
@@ -269,7 +508,7 @@ export class MockFileStore implements FileStore {
     fileName: string;
     contentType: string;
   }): Promise<SignedUploadUrl> {
-    const storagePath = `mock/${params.clubId}/${params.matchId}/${params.fileName}`;
+    const storagePath = `mock/${params.clubId}/${params.matchId}/${Date.now()}-${params.fileName}`;
     return {
       uploadUrl: `/api/mock-upload?path=${encodeURIComponent(storagePath)}`,
       storagePath,
@@ -279,6 +518,10 @@ export class MockFileStore implements FileStore {
 
   async readFileText(storagePath: string): Promise<string> {
     return this.state.files.get(storagePath) ?? '';
+  }
+
+  async saveFileText(storagePath: string, content: string): Promise<void> {
+    this.state.files.set(storagePath, content);
   }
 }
 

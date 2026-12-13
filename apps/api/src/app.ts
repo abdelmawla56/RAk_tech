@@ -1,7 +1,16 @@
 import {
+  CreateChangeRequestInputSchema,
+  CreateClubInputSchema,
   ForgotPasswordRequestSchema,
+  InviteUserInputSchema,
   LoginRequestSchema,
+  MatchIngestInputSchema,
+  parseAndValidateMatchUpload,
   SetPasswordRequestSchema,
+  SignedUploadRequestSchema,
+  UpdateChangeRequestInputSchema,
+  UpdateClubInputSchema,
+  UpdateUserStatusInputSchema,
   type AuthContext,
 } from '@raktech/shared';
 import type { ProviderBundle } from './providers/factory.js';
@@ -152,6 +161,20 @@ export function createApiHandler(providers: ProviderBundle) {
         });
       }
 
+      // Mock direct-to-storage upload endpoint (mock mode only)
+      if (req.method === 'PUT' && pathname === '/api/mock-upload') {
+        if (providers.mode !== 'mock' || !providers.files.saveFileText) {
+          return jsonResponse({ error: 'NOT_FOUND' }, 404);
+        }
+        const storagePath = url.searchParams.get('path');
+        if (!storagePath) {
+          return jsonResponse({ error: 'MISSING_PATH' }, 400);
+        }
+        const content = await req.text();
+        await providers.files.saveFileText(storagePath, content);
+        return jsonResponse({ ok: true, storagePath });
+      }
+
       // Authenticated routes below
       const actor = await authenticateRequest(req, providers);
       if (!actor) {
@@ -161,6 +184,206 @@ export function createApiHandler(providers: ProviderBundle) {
       // Auth: Current session profile
       if (req.method === 'GET' && pathname === '/api/auth/me') {
         return jsonResponse({ user: actor.user, club: actor.club, mode: providers.mode });
+      }
+
+      // --- ADMIN ROUTES (strictly ADMIN only) ---
+      if (pathname.startsWith('/api/admin/')) {
+        if (actor.user.role !== 'ADMIN') {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+
+        // POST /api/admin/clubs
+        if (req.method === 'POST' && pathname === '/api/admin/clubs') {
+          const parsed = CreateClubInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          try {
+            const club = await providers.repo.createClub(actor, parsed.data);
+            return jsonResponse({ club }, 201);
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'CREATE_CLUB_FAILED';
+            return jsonResponse({ error: code }, code === 'CLUB_SLUG_EXISTS' ? 409 : 400);
+          }
+        }
+
+        // PATCH /api/admin/clubs/:clubId
+        const adminClubMatch = /^\/api\/admin\/clubs\/([^/]+)$/.exec(pathname);
+        if (req.method === 'PATCH' && adminClubMatch?.[1]) {
+          const parsed = UpdateClubInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          try {
+            const club = await providers.repo.updateClub(actor, adminClubMatch[1], parsed.data);
+            return jsonResponse({ club });
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'UPDATE_CLUB_FAILED';
+            return jsonResponse({ error: code }, code === 'NOT_FOUND' ? 404 : 400);
+          }
+        }
+
+        // GET /api/admin/users
+        if (req.method === 'GET' && pathname === '/api/admin/users') {
+          const clubId = url.searchParams.get('clubId') ?? undefined;
+          const users = await providers.repo.listUsers(actor, clubId);
+          return jsonResponse({ users });
+        }
+
+        // POST /api/admin/users/invite
+        if (req.method === 'POST' && pathname === '/api/admin/users/invite') {
+          const parsed = InviteUserInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          if (parsed.data.role !== 'ADMIN' && !parsed.data.clubId) {
+            return jsonResponse({ error: 'CLUB_ID_REQUIRED_FOR_CLUB_ROLE' }, 400);
+          }
+          try {
+            const user = await providers.auth.inviteUser(parsed.data);
+            return jsonResponse({ user }, 201);
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'INVITE_FAILED';
+            const status =
+              code === 'EMAIL_ALREADY_EXISTS' || code === 'CLUB_MAX_USERS_REACHED' ? 409 : 400;
+            return jsonResponse({ error: code }, status);
+          }
+        }
+
+        // PATCH /api/admin/users/:userId
+        const adminUserMatch = /^\/api\/admin\/users\/([^/]+)$/.exec(pathname);
+        if (req.method === 'PATCH' && adminUserMatch?.[1]) {
+          const parsed = UpdateUserStatusInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          try {
+            const user = await providers.repo.setUserActive(
+              actor,
+              adminUserMatch[1],
+              parsed.data.isActive,
+            );
+            return jsonResponse({ user });
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'UPDATE_USER_FAILED';
+            const status =
+              code === 'NOT_FOUND' ? 404 : code === 'CLUB_MAX_USERS_REACHED' ? 409 : 400;
+            return jsonResponse({ error: code }, status);
+          }
+        }
+
+        // POST /api/admin/uploads/signed-url (direct upload to storage bypassing 4.5 MB API cap)
+        if (req.method === 'POST' && pathname === '/api/admin/uploads/signed-url') {
+          const parsed = SignedUploadRequestSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          const signed = await providers.files.createSignedUploadUrl(parsed.data);
+          return jsonResponse(signed);
+        }
+
+        // GET /api/admin/matches
+        if (req.method === 'GET' && pathname === '/api/admin/matches') {
+          const clubId = url.searchParams.get('clubId') ?? undefined;
+          const matches = await providers.repo.listAllMatches(actor, clubId);
+          return jsonResponse({ matches });
+        }
+
+        // POST /api/admin/matches/ingest
+        if (req.method === 'POST' && pathname === '/api/admin/matches/ingest') {
+          const parsed = MatchIngestInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          const [eventsCsvText, metadataCsvText, squad] = await Promise.all([
+            providers.files.readFileText(parsed.data.eventsStoragePath),
+            providers.files.readFileText(parsed.data.metadataStoragePath),
+            providers.repo.listPlayers(actor, parsed.data.clubId),
+          ]);
+
+          const ingested = parseAndValidateMatchUpload({
+            input: parsed.data,
+            metadataCsvText,
+            eventsCsvText,
+            squad,
+          });
+
+          const created = await providers.repo.createIngestedDraftMatch(actor, {
+            input: parsed.data,
+            events: ingested.events,
+            playerStats: ingested.playerStats,
+            report: ingested.report,
+          });
+
+          return jsonResponse(created, 201);
+        }
+
+        // GET /api/admin/matches/:matchId/validation
+        const validationMatch = /^\/api\/admin\/matches\/([^/]+)\/validation$/.exec(pathname);
+        if (req.method === 'GET' && validationMatch?.[1]) {
+          const report = await providers.repo.getMatchValidationReport(actor, validationMatch[1]);
+          if (!report) return jsonResponse({ error: 'NOT_FOUND' }, 404);
+          return jsonResponse({ report });
+        }
+
+        // POST /api/admin/matches/:matchId/publish
+        const publishMatch = /^\/api\/admin\/matches\/([^/]+)\/publish$/.exec(pathname);
+        if (req.method === 'POST' && publishMatch?.[1]) {
+          try {
+            const match = await providers.repo.publishMatch(actor, publishMatch[1]);
+            return jsonResponse({ match });
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'PUBLISH_FAILED';
+            const status = code === 'NOT_FOUND' ? 404 : code === 'VALIDATION_BLOCKED' ? 422 : 400;
+            return jsonResponse({ error: code }, status);
+          }
+        }
+
+        // GET /api/admin/change-requests
+        if (req.method === 'GET' && pathname === '/api/admin/change-requests') {
+          const clubId = url.searchParams.get('clubId') ?? undefined;
+          const requests = await providers.repo.listChangeRequests(actor, clubId);
+          return jsonResponse({ requests });
+        }
+
+        // PATCH /api/admin/change-requests/:id
+        const changeReqMatch = /^\/api\/admin\/change-requests\/([^/]+)$/.exec(pathname);
+        if (req.method === 'PATCH' && changeReqMatch?.[1]) {
+          const parsed = UpdateChangeRequestInputSchema.safeParse(await req.json());
+          if (!parsed.success) {
+            return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+          }
+          try {
+            const request = await providers.repo.updateChangeRequest(
+              actor,
+              changeReqMatch[1],
+              parsed.data,
+            );
+            return jsonResponse({ request });
+          } catch (err) {
+            const code = err instanceof Error ? err.message : 'UPDATE_REQUEST_FAILED';
+            return jsonResponse({ error: code }, code === 'NOT_FOUND' ? 404 : 400);
+          }
+        }
+
+        return jsonResponse({ error: 'NOT_FOUND' }, 404);
+      }
+
+      // Club Change Requests (TECH_STAFF submits; clubs never edit stats directly)
+      if (req.method === 'GET' && pathname === '/api/change-requests') {
+        const requests = await providers.repo.listChangeRequests(actor);
+        return jsonResponse({ requests });
+      }
+      if (req.method === 'POST' && pathname === '/api/change-requests') {
+        if (actor.user.role !== 'TECH_STAFF') {
+          return jsonResponse({ error: 'FORBIDDEN' }, 403);
+        }
+        const parsed = CreateChangeRequestInputSchema.safeParse(await req.json());
+        if (!parsed.success) {
+          return jsonResponse({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+        }
+        const request = await providers.repo.createChangeRequest(actor, parsed.data);
+        return jsonResponse({ request }, 201);
       }
 
       // Clubs list

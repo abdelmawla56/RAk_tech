@@ -11,6 +11,11 @@ import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { WorkspaceSectionPage } from './pages/WorkspaceSectionPage';
+import { AdminClubsPage } from './pages/admin/AdminClubsPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminUploadPage } from './pages/admin/AdminUploadPage';
+import { AdminReviewPage } from './pages/admin/AdminReviewPage';
+import { AdminChangeRequestsPage } from './pages/admin/AdminChangeRequestsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -122,7 +127,7 @@ export function App() {
                     path="/admin/clubs"
                     element={
                       <RoleGuard allowedRoles={['ADMIN']}>
-                        <WorkspaceSectionPage titleKey="nav.adminClubs" sectionKind="admin" />
+                        <AdminClubsPage />
                       </RoleGuard>
                     }
                   />
@@ -130,7 +135,7 @@ export function App() {
                     path="/admin/users"
                     element={
                       <RoleGuard allowedRoles={['ADMIN']}>
-                        <WorkspaceSectionPage titleKey="nav.adminUsers" sectionKind="admin" />
+                        <AdminUsersPage />
                       </RoleGuard>
                     }
                   />
@@ -138,7 +143,7 @@ export function App() {
                     path="/admin/upload"
                     element={
                       <RoleGuard allowedRoles={['ADMIN']}>
-                        <WorkspaceSectionPage titleKey="nav.adminUpload" sectionKind="admin" />
+                        <AdminUploadPage />
                       </RoleGuard>
                     }
                   />
@@ -146,7 +151,7 @@ export function App() {
                     path="/admin/review"
                     element={
                       <RoleGuard allowedRoles={['ADMIN']}>
-                        <WorkspaceSectionPage titleKey="nav.adminReview" sectionKind="admin" />
+                        <AdminReviewPage />
                       </RoleGuard>
                     }
                   />
@@ -154,7 +159,7 @@ export function App() {
                     path="/admin/requests"
                     element={
                       <RoleGuard allowedRoles={['ADMIN']}>
-                        <WorkspaceSectionPage titleKey="nav.adminRequests" sectionKind="admin" />
+                        <AdminChangeRequestsPage />
                       </RoleGuard>
                     }
                   />

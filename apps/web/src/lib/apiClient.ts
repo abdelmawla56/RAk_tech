@@ -1,4 +1,17 @@
-import type { AuthSession, Club, Match, UserProfile } from '@raktech/shared';
+import type {
+  AuthSession,
+  ChangeRequest,
+  Club,
+  CreateClubInput,
+  InviteUserInput,
+  Match,
+  MatchIngestInput,
+  SignedUploadUrl,
+  UpdateChangeRequestInput,
+  UpdateClubInput,
+  UserProfile,
+  ValidationReport,
+} from '@raktech/shared';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
@@ -73,4 +86,82 @@ export const apiClient = {
       { token },
     ),
   listClubs: (token: string) => apiFetch<{ clubs: Club[] }>('/api/clubs', { token }),
+  createClub: (token: string, input: CreateClubInput) =>
+    apiFetch<{ club: Club }>('/api/admin/clubs', { method: 'POST', token, body: input }),
+  updateClub: (token: string, clubId: string, input: UpdateClubInput) =>
+    apiFetch<{ club: Club }>(`/api/admin/clubs/${encodeURIComponent(clubId)}`, {
+      method: 'PATCH',
+      token,
+      body: input,
+    }),
+  listAdminUsers: (token: string, clubId?: string) =>
+    apiFetch<{ users: UserProfile[] }>(
+      clubId ? `/api/admin/users?clubId=${encodeURIComponent(clubId)}` : '/api/admin/users',
+      { token },
+    ),
+  inviteUser: (token: string, input: InviteUserInput) =>
+    apiFetch<{ user: UserProfile }>('/api/admin/users/invite', {
+      method: 'POST',
+      token,
+      body: input,
+    }),
+  setUserActive: (token: string, userId: string, isActive: boolean) =>
+    apiFetch<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      token,
+      body: { isActive },
+    }),
+  createSignedUploadUrl: (
+    token: string,
+    body: { clubId: string; matchId: string; fileName: string; contentType: string },
+  ) =>
+    apiFetch<SignedUploadUrl>('/api/admin/uploads/signed-url', {
+      method: 'POST',
+      token,
+      body,
+    }),
+  uploadTextToSignedUrl: async (uploadUrl: string, content: string, contentType = 'text/csv') => {
+    const resolvedUrl = uploadUrl.startsWith('http') ? uploadUrl : `${API_BASE}${uploadUrl}`;
+    const res = await fetch(resolvedUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: content,
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, 'STORAGE_UPLOAD_FAILED');
+    }
+  },
+  ingestMatch: (token: string, input: MatchIngestInput) =>
+    apiFetch<{ match: Match; report: ValidationReport }>('/api/admin/matches/ingest', {
+      method: 'POST',
+      token,
+      body: input,
+    }),
+  listAdminMatches: (token: string, clubId?: string) =>
+    apiFetch<{ matches: Match[] }>(
+      clubId ? `/api/admin/matches?clubId=${encodeURIComponent(clubId)}` : '/api/admin/matches',
+      { token },
+    ),
+  getMatchValidationReport: (token: string, matchId: string) =>
+    apiFetch<{ report: ValidationReport }>(
+      `/api/admin/matches/${encodeURIComponent(matchId)}/validation`,
+      { token },
+    ),
+  publishMatch: (token: string, matchId: string) =>
+    apiFetch<{ match: Match }>(`/api/admin/matches/${encodeURIComponent(matchId)}/publish`, {
+      method: 'POST',
+      token,
+    }),
+  listAdminChangeRequests: (token: string, clubId?: string) =>
+    apiFetch<{ requests: ChangeRequest[] }>(
+      clubId
+        ? `/api/admin/change-requests?clubId=${encodeURIComponent(clubId)}`
+        : '/api/admin/change-requests',
+      { token },
+    ),
+  updateChangeRequest: (token: string, requestId: string, input: UpdateChangeRequestInput) =>
+    apiFetch<{ request: ChangeRequest }>(
+      `/api/admin/change-requests/${encodeURIComponent(requestId)}`,
+      { method: 'PATCH', token, body: input },
+    ),
 };
